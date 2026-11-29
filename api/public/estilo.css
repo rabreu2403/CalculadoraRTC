@@ -112,6 +112,13 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background
 .mensagem.erro { color: var(--erro); }
 .mensagem.ok { color: var(--ok); }
 .mensagem.aviso { color: var(--alerta); }
+/* Chaves de API */
+.linha-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.linha-form input { flex: 1; min-width: 200px; }
+.chave-nova { background: var(--realce); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.chave-nova p { margin: 0 0 6px; }
+.chave-nova code { word-break: break-all; font-size: 13px; }
+.marcar { flex-direction: row; align-items: center; gap: 6px; }
 @media (max-width: 720px) {
   .duas { grid-template-columns: 1fr; }
   .grade .largo { grid-column: span 1; }

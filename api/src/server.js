@@ -23,6 +23,19 @@ app.use('/api', (req, res, next) => {
   if (req.path === '/saude' || req.path === '/openapi.json') return next(); // abertas (não expõem dados)
   return auth.exigirLogin(req, res, next);
 });
+app.use('/api/chaves', auth.rotasChaves);
+app.use('/api/admin', auth.rotasAdmin);
+
+/**
+ * Quem pode ler: o dono; o administrador lê as notas de todos.
+ * Na lista, o administrador vê só as dele, a não ser que peça ?todos=1 (ou ?usuario=<id>).
+ */
+function escopoLeitura(req, lista = false) {
+  if (!req.usuario.admin) return req.usuario.id;
+  if (!lista) return null;
+  if (req.query.usuario && UUID.test(req.query.usuario)) return req.query.usuario;
+  return req.query.todos === '1' || req.query.todos === 'true' ? null : req.usuario.id;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -46,11 +59,11 @@ app.post('/api/notas', rota(async (req, res) => {
 }));
 
 app.get('/api/notas', rota(async (req, res) => {
-  res.json(await repo.listar(req.usuario.id, { limite: req.query.limite, pagina: req.query.pagina, tipo: req.query.tipo }));
+  res.json(await repo.listar(escopoLeitura(req, true), { limite: req.query.limite, pagina: req.query.pagina, tipo: req.query.tipo }));
 }));
 
 app.get('/api/notas/:id', rota(async (req, res) => {
-  const nota = await carregar(req, res, { comCalculo: req.query.detalhe === 'completo' });
+  const nota = await carregar(req, res, { comCalculo: req.query.detalhe === 'completo', leitura: true });
   if (nota) res.json(nota);
 }));
 
@@ -81,7 +94,7 @@ app.delete('/api/notas/:id', rota(async (req, res) => {
 
 /** XML: NF-e (grupos IBSCBS gerados pela calculadora oficial) ou NFS-e completa para o DANFSe. */
 app.get('/api/notas/:id/xml', rota(async (req, res) => {
-  const nota = await carregar(req, res, { comCalculo: true });
+  const nota = await carregar(req, res, { comCalculo: true, leitura: true });
   if (!nota) return;
   if (nota.tipo === 'servico') {
     const xml = gerarXmlNfse(nota, await nomeMunicipio(nota.uf, nota.municipio));
@@ -101,7 +114,7 @@ app.get('/api/notas/:id/xml', rota(async (req, res) => {
 
 /** PDF do DANFSe (somente nota de serviço), gerado pelo serviço oficial. */
 app.get('/api/notas/:id/danfse', rota(async (req, res) => {
-  const nota = await carregar(req, res);
+  const nota = await carregar(req, res, { leitura: true });
   if (!nota) return;
   if (nota.tipo !== 'servico') {
     return res.status(422).json({ erro: 'DANFSe é só para nota de serviço. Para material, use o espelho em /notas/:id/espelho na interface web.' });
@@ -212,8 +225,10 @@ function hoje() {
   return new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-async function carregar(req, res, opcoes) {
-  const nota = UUID.test(req.params.id) ? await repo.buscar(req.usuario.id, req.params.id, opcoes) : null;
+/** Carrega a nota da URL. Leitura: dono ou administrador; alteração: só o dono. */
+async function carregar(req, res, { leitura = false, ...opcoes } = {}) {
+  const dono = leitura ? escopoLeitura(req) : req.usuario.id;
+  const nota = UUID.test(req.params.id) ? await repo.buscar(dono, req.params.id, opcoes) : null;
   if (!nota) res.status(404).json({ erro: 'Nota não encontrada' });
   return nota;
 }

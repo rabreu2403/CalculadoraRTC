@@ -185,8 +185,8 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
 * Contas criadas antes de existir senha entram por **Esqueci minha senha** para criar a primeira.
 * Cada usuário vê **somente as notas que ele mesmo criou**; as notas de outras pessoas ou empresas
   não aparecem na lista nem podem ser abertas, recalculadas ou apagadas (a API responde 404).
-* Para usar a API: `POST /api/auth/login` com `{"email","senha"}` devolve um token; envie-o em
-  `Authorization: Bearer <token>`.
+* Para usar a API, o jeito recomendado é uma **chave de API** (veja abaixo). Também dá para usar
+  o token de `POST /api/auth/login` (`{"email","senha"}`) em `Authorization: Bearer <token>`.
 * Envio dos emails: Resend (`RESEND_API_KEY` e `EMAIL_REMETENTE`). Sem a chave, fora de produção o
   código e o link aparecem no console (útil para testar na própria máquina).
 * Notas gravadas antes do cadastro por usuário não têm dono e não aparecem.
@@ -195,6 +195,41 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   normal, sem código por email. Fica desligado por padrão. Quem souber a senha vê as notas dessa
   conta, então não grave dados reais nela. Ao apagar o Secret (ou trocar para `false`) e reiniciar,
   ela deixa de entrar e as sessões abertas por ela deixam de valer.
+
+## API com chave (API_KEY)
+
+Cada usuário cria as próprias chaves na aba **Chaves de API** do simulador. A chave começa com
+`rtc_`, aparece **uma única vez** ao ser criada (o banco guarda só o hash) e pode ser revogada a
+qualquer momento; quem usa a chave revogada recebe 401 na hora. Limite de 10 chaves ativas por
+usuário. Criar ou revogar chaves exige o login da tela (uma chave não cria outra).
+
+Tudo o que é feito com a chave fica na conta do dono: só ele vê essas notas, além do
+administrador.
+
+```bash
+# listar as suas notas
+curl https://SEU-ENDERECO/api/notas -H "Authorization: Bearer rtc_SUA_CHAVE"
+
+# calcular e gravar uma nota (exemplos em atualizador/amostras/)
+curl -X POST https://SEU-ENDERECO/api/notas \
+  -H "Authorization: Bearer rtc_SUA_CHAVE" -H "Content-Type: application/json" \
+  --data @atualizador/amostras/nota-servico.json
+
+# só calcular, sem gravar
+curl -X POST https://SEU-ENDERECO/api/simular -H "X-API-Key: rtc_SUA_CHAVE" \
+  -H "Content-Type: application/json" --data @atualizador/amostras/nota-material.json
+```
+
+A chave vai em `Authorization: Bearer <chave>` ou em `X-API-Key: <chave>`. Especificação
+completa em `/api/openapi.json`.
+
+### Administrador
+
+O usuário com o email de `ADMIN_EMAIL` (padrão `roberto.abreu@blendit.com`), depois de confirmar o
+email, vê as notas de **todos** os usuários: em **Notas salvas**, marque "Todos os usuários"; na
+API, `GET /api/notas?todos=1` ou `?usuario=<id>`, e `GET /api/admin/usuarios` lista as contas.
+Ele pode abrir, ver o espelho, o XML e o DANFSe de qualquer nota, mas recalcular, alterar e
+excluir continuam só com o dono.
 
 ## Publicar no Replit
 

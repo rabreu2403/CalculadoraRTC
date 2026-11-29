@@ -85,6 +85,8 @@ async function criarSessao(usuarioId) {
 }
 
 function lerToken(req) {
+  const chave = req.headers['x-api-key'];
+  if (typeof chave === 'string' && chave.trim()) return chave.trim();
   const [tipo, valor] = (req.headers.authorization || '').split(' ');
   if (tipo === 'Bearer' && valor) return valor.trim();
   const cookies = req.headers.cookie || '';
@@ -93,6 +95,36 @@ function lerToken(req) {
     if (k === COOKIE) return decodeURIComponent(v.join('='));
   }
   return null;
+}
+
+// ---------------------------------------------------------------- Chaves de API e administrador
+
+const PREFIXO_CHAVE = 'rtc_';
+const MAX_CHAVES = 10;
+/** Administrador: vê as notas de todos os usuários (padrão roberto.abreu@blendit.com). */
+const emailAdmin = () => String(process.env.ADMIN_EMAIL || 'roberto.abreu@blendit.com').trim().toLowerCase();
+const ehAdmin = (u) => Boolean(u?.verificado_em) && String(u.email).toLowerCase() === emailAdmin();
+
+async function usuarioDaChave(chave) {
+  const { rows } = await pool.query(
+    `UPDATE chave_api c SET ultimo_uso = now()
+       FROM usuario u
+      WHERE c.chave_hash=$1 AND c.revogada_em IS NULL AND u.id = c.usuario_id AND u.verificado_em IS NOT NULL
+      RETURNING u.*`, [sha256(chave)]);
+  const u = rows[0];
+  if (!u || (u.email.toLowerCase() === USUARIO_TESTE.email && !testeAtivo())) return null;
+  return u;
+}
+
+/** Usuário da requisição (sessão ou chave de API), com .admin e .viaChave. */
+async function autenticar(token) {
+  if (!token || token.length > 200) return null;
+  const viaChave = token.startsWith(PREFIXO_CHAVE);
+  const u = viaChave ? await usuarioDaChave(token) : await usuarioDaSessao(token);
+  if (!u) return null;
+  u.admin = ehAdmin(u);
+  u.viaChave = viaChave;
+  return u;
 }
 
 async function usuarioDaSessao(token) {
@@ -111,7 +143,9 @@ async function usuarioDaSessao(token) {
   return rows[0] || null;
 }
 
-const publico = (u) => ({ id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em });
+const publico = (u) => ({
+  id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em, admin: ehAdmin(u),
+});
 
 function definirCookie(req, res, token) {
   res.cookie(COOKIE, token, {
@@ -357,7 +391,7 @@ rotas.post('/sair', rota(async (req, res) => {
 }));
 
 rotas.get('/eu', rota(async (req, res) => {
-  const u = await usuarioDaSessao(lerToken(req));
+  const u = await autenticar(lerToken(req));
   if (!u) return res.status(401).json({ erro: 'Faça login para continuar.' });
   res.json(publico(u));
 }));
@@ -366,7 +400,7 @@ rotas.get('/eu', rota(async (req, res) => {
 
 /** Exige sessão válida e coloca o usuário em req.usuario. */
 function exigirLogin(req, res, next) {
-  usuarioDaSessao(lerToken(req))
+  autenticar(lerToken(req))
     .then((u) => {
       if (!u) return res.status(401).json({ erro: 'Faça login para continuar.' });
       req.usuario = u;
@@ -375,4 +409,58 @@ function exigirLogin(req, res, next) {
     .catch(next);
 }
 
-module.exports = { rotas, exigirLogin, ErroAcesso };
+// ---------------------------------------------------------------- Rotas das chaves de API
+// Criar e revogar chaves exige a sessão da tela (não vale usar uma chave para criar outra).
+
+const rotasChaves = express.Router();
+const exigirSessao = (req, res, next) => (req.usuario.viaChave
+  ? res.status(403).json({ erro: 'Gerencie as chaves pela tela do simulador (login com senha).' })
+  : next());
+const chaveParaApi = (c) => ({
+  id: c.id, nome: c.nome, prefixo: c.prefixo, criadaEm: c.criada_em, ultimoUso: c.ultimo_uso, revogadaEm: c.revogada_em,
+});
+
+rotasChaves.get('/', exigirSessao, rota(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM chave_api WHERE usuario_id=$1 ORDER BY revogada_em IS NOT NULL, criada_em DESC', [req.usuario.id]);
+  res.json(rows.map(chaveParaApi));
+}));
+
+/** Cria uma chave. Ela só aparece nesta resposta: guardamos apenas o hash. */
+rotasChaves.post('/', exigirSessao, rota(async (req, res) => {
+  const nome = String(req.body?.nome || '').trim().slice(0, 80) || 'Minha chave';
+  const { rows: [{ ativas }] } = await pool.query(
+    'SELECT count(*)::int AS ativas FROM chave_api WHERE usuario_id=$1 AND revogada_em IS NULL', [req.usuario.id]);
+  if (ativas >= MAX_CHAVES) throw new ErroAcesso(400, `Limite de ${MAX_CHAVES} chaves ativas. Revogue uma antes de criar outra.`);
+  const chave = PREFIXO_CHAVE + crypto.randomBytes(32).toString('base64url');
+  const { rows: [c] } = await pool.query(
+    `INSERT INTO chave_api (id, usuario_id, nome, prefixo, chave_hash) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+    [crypto.randomUUID(), req.usuario.id, nome, chave.slice(0, 10), sha256(chave)]);
+  res.status(201).json({ ...chaveParaApi(c), chave, aviso: 'Copie a chave agora: ela não será mostrada de novo.' });
+}));
+
+rotasChaves.delete('/:id', exigirSessao, rota(async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ erro: 'Chave não encontrada' });
+  const r = await pool.query(
+    'UPDATE chave_api SET revogada_em=now() WHERE id=$1 AND usuario_id=$2 AND revogada_em IS NULL', [req.params.id, req.usuario.id]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Chave não encontrada' });
+  res.status(204).end();
+}));
+
+// ---------------------------------------------------------------- Administrador
+
+const rotasAdmin = express.Router();
+rotasAdmin.use((req, res, next) => (req.usuario.admin ? next() : res.status(403).json({ erro: 'Somente o administrador.' })));
+rotasAdmin.get('/usuarios', rota(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.nome, u.email, u.telefone, u.verificado_em, u.criado_em, u.ultimo_acesso,
+            (SELECT count(*)::int FROM nota n WHERE n.usuario_id=u.id) AS notas,
+            (SELECT count(*)::int FROM chave_api c WHERE c.usuario_id=u.id AND c.revogada_em IS NULL) AS chaves_ativas
+       FROM usuario u ORDER BY u.criado_em DESC`);
+  res.json(rows.map((u) => ({
+    id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em, criadoEm: u.criado_em,
+    ultimoAcesso: u.ultimo_acesso, notas: u.notas, chavesAtivas: u.chaves_ativas,
+  })));
+}));
+
+module.exports = { rotas, rotasChaves, rotasAdmin, exigirLogin, ErroAcesso };

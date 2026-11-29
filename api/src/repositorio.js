@@ -116,8 +116,11 @@ function paraApi(linha, itens) {
   return nota;
 }
 
+// usuarioId = null só é usado para o administrador ler notas de todos os usuários.
 async function buscar(usuarioId, id, { comCalculo = false } = {}) {
-  const { rows } = await pool.query('SELECT * FROM nota WHERE id=$1 AND usuario_id=$2', [id, usuarioId]);
+  const { rows } = usuarioId === null
+    ? await pool.query('SELECT * FROM nota WHERE id=$1', [id])
+    : await pool.query('SELECT * FROM nota WHERE id=$1 AND usuario_id=$2', [id, usuarioId]);
   if (!rows.length) return null;
   const itens = await pool.query('SELECT * FROM nota_item WHERE nota_id=$1 ORDER BY numero', [id]);
   const nota = paraApi(rows[0], itens.rows);
@@ -131,20 +134,27 @@ async function buscar(usuarioId, id, { comCalculo = false } = {}) {
 async function listar(usuarioId, { limite = 50, pagina = 1, tipo } = {}) {
   const lim = Math.min(Math.max(Number(limite) || 50, 1), 200);
   const desloc = (Math.max(Number(pagina) || 1, 1) - 1) * lim;
-  const params = [usuarioId];
-  const filtros = ['usuario_id=$1'];
+  const params = [];
+  const filtros = ['true'];
+  if (usuarioId !== null) { params.push(usuarioId); filtros.push(`usuario_id=$${params.length}`); }
   if (tipo) { params.push(tipo); filtros.push(`tipo=$${params.length}`); }
   const where = `WHERE ${filtros.join(' AND ')}`;
   const total = await pool.query(`SELECT count(*)::int AS c FROM nota ${where}`, params);
   params.push(lim, desloc);
   const { rows } = await pool.query(
-    `SELECT n.*, (SELECT count(*)::int FROM nota_item i WHERE i.nota_id=n.id) AS qtd_itens
-       FROM nota n ${where} ORDER BY numero DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+    `SELECT n.*, (SELECT count(*)::int FROM nota_item i WHERE i.nota_id=n.id) AS qtd_itens,
+            u.nome AS dono_nome, u.email AS dono_email
+       FROM nota n LEFT JOIN usuario u ON u.id = n.usuario_id
+       ${where} ORDER BY numero DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return {
     total: total.rows[0].c,
     pagina: Math.max(Number(pagina) || 1, 1),
     limite: lim,
-    notas: rows.map((r) => ({ ...paraApi(r), quantidadeItens: r.qtd_itens })),
+    notas: rows.map((r) => ({
+      ...paraApi(r),
+      quantidadeItens: r.qtd_itens,
+      ...(usuarioId === null ? { dono: { id: r.usuario_id, nome: r.dono_nome, email: r.dono_email } } : {}),
+    })),
   };
 }
 
