@@ -21,6 +21,10 @@ async function api(caminho, opcoes = {}) {
   const texto = await r.text();
   let corpo = texto;
   try { corpo = JSON.parse(texto); } catch { /* texto puro */ }
+  if (r.status === 401) {
+    location.href = `/entrar.html?volta=${encodeURIComponent(location.pathname + location.search)}`;
+    throw new Error('Faça login para continuar.');
+  }
   if (!r.ok) {
     const e = new Error(corpo?.erro || `Erro ${r.status}`);
     e.corpo = corpo;
@@ -28,6 +32,17 @@ async function api(caminho, opcoes = {}) {
   }
   return corpo;
 }
+
+// ------------------------------------------------------------------ Conta
+async function carregarConta() {
+  const eu = await api('/api/auth/eu');
+  $('#conta-nome').textContent = eu.nome;
+  $('#conta-nome').title = eu.email;
+}
+$('#sair').addEventListener('click', async () => {
+  await fetch('/api/auth/sair', { method: 'POST' }).catch(() => {});
+  location.href = '/entrar.html';
+});
 
 // ------------------------------------------------------------------ Abas
 $$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
@@ -370,6 +385,7 @@ function seloEvento(ev) {
 
 // ------------------------------------------------------------------ Início
 (async function iniciar() {
+  try { await carregarConta(); } catch { return; } // sem sessão: já foi para /entrar.html
   form.data.value = hoje();
   verificarSaude();
   setInterval(verificarSaude, 30000);

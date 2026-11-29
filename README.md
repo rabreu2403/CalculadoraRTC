@@ -169,6 +169,20 @@ backup diário do banco em `/root/backups` (14 dias) e mostra endereço, usuári
 * Trocar a senha de acesso: `bash simulador-nf/producao/trocar-senha.sh [nova-senha]`
 * A API passa a pedir o mesmo login (HTTP Basic): `curl -u admin:SENHA https://.../api/notas`
 
+## Cadastro e privacidade dos dados
+
+Quem abre o simulador faz um cadastro rápido (nome, email e telefone) e confirma o email com um
+código de 6 dígitos. Depois disso entra direto pelo navegador por 30 dias; para voltar em outro
+aparelho basta pedir um novo código em **Já tenho conta**.
+
+* Cada usuário vê **somente as notas que ele mesmo criou**; as notas de outras pessoas ou empresas
+  não aparecem na lista nem podem ser abertas, recalculadas ou apagadas (a API responde 404).
+* Para usar a API, faça o mesmo fluxo por `POST /api/auth/cadastro` (ou `/api/auth/entrar`) e
+  `POST /api/auth/verificar`, e envie o token recebido em `Authorization: Bearer <token>`.
+* Envio dos emails: Resend (`RESEND_API_KEY` e `EMAIL_REMETENTE`). Sem a chave, fora de produção o
+  código aparece no console e já vem preenchido na tela (útil para testar na própria máquina).
+* Notas gravadas antes desta versão não têm dono e deixam de aparecer.
+
 ## Publicar no Replit
 
 O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há
@@ -177,7 +191,9 @@ rodam tudo numa única máquina, com a API/web na porta 3000.
 
 1. No Replit: **Create App → Import from GitHub** → escolha `CalculadoraRTC`.
 2. Abra a ferramenta **Database** e crie o banco **PostgreSQL** (o Replit cria a variável `DATABASE_URL`).
-3. Em **Secrets**, crie `USUARIO_WEB` e `SENHA_WEB` (login da tela e da API; sem eles fica aberto a qualquer um).
+3. Em **Secrets**, crie `RESEND_API_KEY` (chave do [Resend](https://resend.com)) e `EMAIL_REMETENTE`
+   (ex.: `Blend IT <nao-responda@blendit-usa.com>`; o domínio precisa estar verificado no Resend).
+   É por ele que sai o código de confirmação do cadastro.
 4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
    O build e o comando de execução já estão no `.replit`.
