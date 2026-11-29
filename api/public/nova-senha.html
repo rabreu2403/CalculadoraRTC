@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Nova senha · Simulador de Nota Fiscal</title>
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="icon" href="/logo-blendit.png">
+</head>
+<body class="tela-acesso">
+<main class="acesso">
+  <div class="cartao">
+    <div class="acesso-marca">
+      <span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" width="160" height="38"></span>
+      <h1>Criar uma nova senha</h1>
+      <p class="ajuda" id="para"></p>
+    </div>
+    <form id="form-nova" class="pilha oculto">
+      <label>Nova senha <input name="nova" type="password" autocomplete="new-password" required minlength="10"></label>
+      <label>Repita a nova senha <input name="nova2" type="password" autocomplete="new-password" required minlength="10"></label>
+      <p class="ajuda dica">Pelo menos 10 caracteres, com 3 destes: letra minúscula, letra maiúscula, número e símbolo.</p>
+      <button type="submit">Salvar nova senha</button>
+    </form>
+    <p id="mensagem" class="mensagem" role="status"></p>
+    <p class="acesso-teste"><a href="/entrar.html">Voltar para o login</a></p>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const t = new URLSearchParams(location.search).get('t') || '';
+// Tira o token da barra de endereço (não fica no histórico).
+history.replaceState(null, '', '/nova-senha.html');
+function mensagem(texto, tipo) { const m = $('#mensagem'); m.textContent = texto || ''; m.className = `mensagem ${tipo || ''}`; }
+
+fetch(`/api/auth/nova-senha?t=${encodeURIComponent(t)}`).then(async (r) => {
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { mensagem(d.erro || 'Link inválido.', 'erro'); return; }
+  $('#para').textContent = `Conta: ${d.email}`;
+  $('#form-nova').classList.remove('oculto');
+  $('#form-nova').nova.focus();
+}).catch(() => mensagem('Não foi possível conferir o link agora.', 'erro'));
+
+$('#form-nova').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const botao = f.querySelector('button');
+  botao.disabled = true;
+  try {
+    const r = await fetch('/api/auth/nova-senha', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t, nova: f.nova.value, nova2: f.nova2.value }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { mensagem(d.erro || `Erro ${r.status}`, 'erro'); return; }
+    location.href = `/entrar.html?aviso=senha&email=${encodeURIComponent(d.email || '')}`;
+  } finally { botao.disabled = false; }
+});
+</script>
+</body>
+</html>

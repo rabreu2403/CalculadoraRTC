@@ -4,14 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL="${URL:-http://localhost:${PORTA:-5000}}"
-# As notas pertencem a um usuário: use TOKEN=... (devolvido ao confirmar o código) ou entre agora pelo email.
+# As notas pertencem a um usuário: use TOKEN=... ou entre agora com email e senha.
 if [ -z "${TOKEN:-}" ]; then
   read -rp "Email da sua conta no simulador: " EMAIL
-  curl -s -X POST "$URL/api/auth/entrar" -H 'content-type: application/json' -d "{\"email\":\"$EMAIL\"}"; echo
-  read -rp "Código recebido por email: " CODIGO
-  TOKEN=$(curl -s -X POST "$URL/api/auth/verificar" -H 'content-type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"codigo\":\"$CODIGO\"}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).token||""))')
-  [ -n "$TOKEN" ] || { echo "Código inválido." >&2; exit 1; }
+  read -rsp "Senha: " SENHA; echo
+  TOKEN=$(EMAIL="$EMAIL" SENHA="$SENHA" node -e 'console.log(JSON.stringify({email:process.env.EMAIL,senha:process.env.SENHA}))' \
+    | curl -s -X POST "$URL/api/auth/login" -H 'content-type: application/json' --data @- \
+    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.token)console.error(j.erro);console.log(j.token||"")})')
+  [ -n "$TOKEN" ] || exit 1
 fi
 AUTH=(-H "Authorization: Bearer $TOKEN")
 echo "Saúde: $(curl -s "$URL/api/saude")"

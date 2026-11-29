@@ -103,6 +103,11 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background
 .codigo { font-size: 22px; letter-spacing: 8px; text-align: center; }
 .acesso-links { justify-content: space-between; margin-top: 10px; }
 .acesso-teste { text-align: center; margin: 12px 0 0; }
+#modo { margin-bottom: 2px; }
+.rotulo-linha { display: flex; justify-content: space-between; gap: 8px; }
+.rotulo-linha a { font-weight: 500; }
+.titulo-acesso { font-size: 16px; margin: 4px 0 6px; }
+.dica { margin: -4px 0 0; font-size: 12px; }
 .mensagem { min-height: 1.2em; margin: 12px 0 0; }
 .mensagem.erro { color: var(--erro); }
 .mensagem.ok { color: var(--ok); }

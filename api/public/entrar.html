@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Entrar · Simulador de Nota Fiscal</title>
   <link rel="stylesheet" href="/estilo.css">
+  <link rel="icon" href="/logo-blendit.png">
 </head>
 <body class="tela-acesso">
 <main class="acesso">
@@ -16,30 +17,43 @@
         Suas simulações ficam visíveis somente para você.</p>
     </div>
 
-    <div id="passo-dados">
-      <div class="alternador" id="modo">
-        <button type="button" data-v="cadastro" class="sel">Criar conta</button>
-        <button type="button" data-v="entrar">Já tenho conta</button>
-      </div>
-      <form id="form-dados" class="pilha">
-        <label class="so-cadastro">Nome <input name="nome" autocomplete="name" maxlength="120"></label>
-        <label>Email <input name="email" type="email" autocomplete="email" required maxlength="200"></label>
-        <label class="so-cadastro">Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" placeholder="(11) 99999-9999" maxlength="20"></label>
-        <button type="submit">Receber código por email</button>
-      </form>
+    <div class="alternador" id="modo">
+      <button type="button" data-v="entrar" class="sel">Entrar</button>
+      <button type="button" data-v="cadastro">Criar conta</button>
     </div>
 
-    <div id="passo-senha" class="oculto">
-      <form id="form-senha" class="pilha">
-        <label>Email <input name="email" type="email" autocomplete="username" required></label>
-        <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Entrar</button>
-      </form>
-      <div class="acoes acesso-links"><button type="button" class="sec" id="voltar-senha">Entrar com código por email</button></div>
-    </div>
-    <p id="link-teste" class="oculto acesso-teste"><button type="button" class="sec" id="abrir-senha">Entrar com o usuário de teste</button></p>
+    <!-- Entrar com email e senha -->
+    <form id="form-entrar" class="pilha painel-acesso" data-painel="entrar">
+      <label>Email <input name="email" type="email" autocomplete="username" required maxlength="200"></label>
+      <label><span class="rotulo-linha">Senha <a href="#" id="abrir-esqueci">Esqueci minha senha</a></span>
+        <input name="senha" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Entrar</button>
+    </form>
 
-    <div id="passo-codigo" class="oculto">
+    <!-- Criar conta -->
+    <form id="form-cadastro" class="pilha painel-acesso oculto" data-painel="cadastro">
+      <label>Nome <input name="nome" autocomplete="name" required maxlength="120"></label>
+      <label>Email <input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+      <label>Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" placeholder="(11) 99999-9999" required maxlength="20"></label>
+      <label>Senha <input name="senha" type="password" autocomplete="new-password" required minlength="10"></label>
+      <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" required minlength="10"></label>
+      <p class="ajuda dica">Pelo menos 10 caracteres, com 3 destes: letra minúscula, letra maiúscula, número e símbolo.</p>
+      <button type="submit">Criar conta e receber código por email</button>
+    </form>
+
+    <!-- Esqueci minha senha -->
+    <div class="painel-acesso oculto" data-painel="esqueci">
+      <h2 class="titulo-acesso">Esqueci minha senha</h2>
+      <p class="ajuda">Informe o email que você usa para entrar. Vamos enviar um link para você criar uma nova senha.</p>
+      <form id="form-esqueci" class="pilha">
+        <label>Email <input name="email" type="email" autocomplete="username" required maxlength="200"></label>
+        <button type="submit">Enviar link</button>
+      </form>
+      <div class="acoes acesso-links"><button type="button" class="sec" data-ir="entrar">Voltar para o login</button></div>
+    </div>
+
+    <!-- Código de confirmação do email -->
+    <div class="painel-acesso oculto" data-painel="codigo">
       <p>Enviamos um código de 6 dígitos para <strong id="email-enviado"></strong>. Ele vale por 15 minutos.</p>
       <form id="form-codigo" class="pilha">
         <label>Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required class="codigo"></label>
@@ -47,7 +61,7 @@
       </form>
       <div class="acoes acesso-links">
         <button type="button" class="sec" id="reenviar">Reenviar código</button>
-        <button type="button" class="sec" id="voltar">Trocar email</button>
+        <button type="button" class="sec" data-ir="entrar">Voltar</button>
       </div>
     </div>
 
@@ -58,15 +72,12 @@
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
-const fDados = $('#form-dados');
-const fCodigo = $('#form-codigo');
-let modo = 'cadastro';
 let emailAtual = '';
 
 async function post(caminho, corpo) {
   const r = await fetch(caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
   const dados = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(dados.erro || `Erro ${r.status}`); e.dados = dados; throw e; }
+  if (!r.ok) { const e = new Error(dados.erro || `Erro ${r.status}`); e.dados = dados; e.status = r.status; throw e; }
   return dados;
 }
 function mensagem(texto, tipo) {
@@ -74,97 +85,102 @@ function mensagem(texto, tipo) {
   m.textContent = texto || '';
   m.className = `mensagem ${tipo || ''}`;
 }
-function definirModo(v) {
-  modo = v;
-  document.querySelectorAll('#modo button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
-  document.querySelectorAll('.so-cadastro').forEach((el) => el.classList.toggle('oculto', v !== 'cadastro'));
-  fDados.nome.required = v === 'cadastro';
-  fDados.telefone.required = v === 'cadastro';
-  mensagem('');
+function mostrar(painel, { manterMensagem } = {}) {
+  document.querySelectorAll('.painel-acesso').forEach((el) => el.classList.toggle('oculto', el.dataset.painel !== painel));
+  document.querySelectorAll('#modo button').forEach((b) => b.classList.toggle('sel', b.dataset.v === painel));
+  $('#modo').classList.toggle('oculto', painel === 'esqueci' || painel === 'codigo');
+  if (!manterMensagem) mensagem('');
 }
-document.querySelectorAll('#modo button').forEach((b) => b.addEventListener('click', () => definirModo(b.dataset.v)));
-
-async function pedirCodigo() {
-  const corpo = modo === 'cadastro'
-    ? { nome: fDados.nome.value, email: fDados.email.value, telefone: fDados.telefone.value }
-    : { email: fDados.email.value };
-  const r = await post(modo === 'cadastro' ? '/api/auth/cadastro' : '/api/auth/entrar', corpo);
+function irPara(destino) {
+  location.href = destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/';
+}
+const destino = () => new URLSearchParams(location.search).get('volta');
+function pedirCodigo(r) {
   emailAtual = r.email;
   $('#email-enviado').textContent = r.email;
-  $('#passo-dados').classList.add('oculto');
-  $('#passo-codigo').classList.remove('oculto');
-  fCodigo.codigo.value = r.codigoDev || '';
-  fCodigo.codigo.focus();
-  mensagem(r.codigoDev ? 'Modo de desenvolvimento: o envio de email não está configurado, o código já foi preenchido.' : '', 'aviso');
+  mostrar('codigo', { manterMensagem: true });
+  $('#form-codigo').codigo.value = r.codigoDev || '';
+  $('#form-codigo').codigo.focus();
+  if (r.codigoDev) mensagem('Modo de desenvolvimento: o envio de email não está configurado, o código já foi preenchido.', 'aviso');
+}
+async function enviando(form, fn) {
+  const botao = form.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try { await fn(); } catch (e) { mensagem(e.message, 'erro'); } finally { botao.disabled = false; }
 }
 
-fDados.addEventListener('submit', async (ev) => {
+document.querySelectorAll('#modo button').forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.v)));
+document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.ir)));
+$('#abrir-esqueci').addEventListener('click', (ev) => {
   ev.preventDefault();
-  const botao = fDados.querySelector('button[type=submit]');
-  botao.disabled = true;
-  try { await pedirCodigo(); } catch (e) {
-    mensagem(e.message, 'erro');
-    if (e.dados?.cadastrar) definirModo('cadastro');
-  } finally { botao.disabled = false; }
+  $('#form-esqueci').email.value = $('#form-entrar').email.value;
+  mostrar('esqueci');
 });
 
-fCodigo.addEventListener('submit', async (ev) => {
+$('#form-entrar').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  const botao = fCodigo.querySelector('button[type=submit]');
-  botao.disabled = true;
-  try {
-    await post('/api/auth/verificar', { email: emailAtual, codigo: fCodigo.codigo.value });
-    const destino = new URLSearchParams(location.search).get('volta');
-    location.href = destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/';
-  } catch (e) { mensagem(e.message, 'erro'); } finally { botao.disabled = false; }
+  const f = ev.target;
+  enviando(f, async () => {
+    try {
+      await post('/api/auth/login', { email: f.email.value, senha: f.senha.value });
+      irPara(destino());
+    } catch (e) {
+      if (e.dados?.verificar) { mensagem(e.message, 'aviso'); pedirCodigo(e.dados); return; }
+      throw e;
+    }
+  });
+});
+
+$('#form-cadastro').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  enviando(f, async () => {
+    try {
+      const r = await post('/api/auth/cadastro', {
+        nome: f.nome.value, email: f.email.value, telefone: f.telefone.value, senha: f.senha.value, senha2: f.senha2.value,
+      });
+      pedirCodigo(r);
+    } catch (e) {
+      if (e.dados?.entrar) { $('#form-entrar').email.value = f.email.value; mostrar('entrar'); }
+      throw e;
+    }
+  });
+});
+
+$('#form-esqueci').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  enviando(f, async () => {
+    const r = await post('/api/auth/esqueci', { email: f.email.value });
+    mensagem(`${r.mensagem} O link vale por 30 minutos e só pode ser usado uma vez.`, 'ok');
+  });
+});
+
+$('#form-codigo').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  enviando(f, async () => {
+    await post('/api/auth/verificar', { email: emailAtual, codigo: f.codigo.value });
+    irPara(destino());
+  });
 });
 
 $('#reenviar').addEventListener('click', async () => {
   try {
     const r = await post('/api/auth/entrar', { email: emailAtual });
-    if (r.codigoDev) fCodigo.codigo.value = r.codigoDev;
+    if (r.codigoDev) $('#form-codigo').codigo.value = r.codigoDev;
     mensagem('Enviamos um novo código.', 'ok');
   } catch (e) { mensagem(e.message, 'erro'); }
 });
-$('#voltar').addEventListener('click', () => {
-  $('#passo-codigo').classList.add('oculto');
-  $('#passo-dados').classList.remove('oculto');
-  mensagem('');
-});
 
-// Usuário de teste (só aparece quando USUARIO_TESTE_ATIVO=true no servidor)
-const fSenha = $('#form-senha');
-function irPara(destino) {
-  location.href = destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/';
-}
-fetch('/api/auth/config').then((r) => r.json()).then((c) => { if (c.usuarioTeste) $('#link-teste').classList.remove('oculto'); }).catch(() => {});
-$('#abrir-senha').addEventListener('click', () => {
-  $('#passo-dados').classList.add('oculto');
-  $('#passo-codigo').classList.add('oculto');
-  $('#link-teste').classList.add('oculto');
-  $('#passo-senha').classList.remove('oculto');
-  fSenha.email.focus();
-  mensagem('');
-});
-$('#voltar-senha').addEventListener('click', () => {
-  $('#passo-senha').classList.add('oculto');
-  $('#passo-dados').classList.remove('oculto');
-  $('#link-teste').classList.remove('oculto');
-  mensagem('');
-});
-fSenha.addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const botao = fSenha.querySelector('button[type=submit]');
-  botao.disabled = true;
-  try {
-    await post('/api/auth/entrar-senha', { email: fSenha.email.value, senha: fSenha.senha.value });
-    irPara(new URLSearchParams(location.search).get('volta'));
-  } catch (e) { mensagem(e.message, 'erro'); } finally { botao.disabled = false; }
-});
+// Mensagem deixada pela tela de nova senha
+const aviso = new URLSearchParams(location.search).get('aviso');
+if (aviso === 'senha') mensagem('Senha criada. Entre com a nova senha. Por segurança, as sessões abertas em outros aparelhos foram encerradas.', 'ok');
+const emailInicial = new URLSearchParams(location.search).get('email');
+if (emailInicial) $('#form-entrar').email.value = emailInicial;
 
 // Já logado? Vai direto para o simulador.
-fetch('/api/auth/eu').then((r) => { if (r.ok) location.href = '/'; }).catch(() => {});
-definirModo('cadastro');
+fetch('/api/auth/eu').then((r) => { if (r.ok) irPara(destino()); }).catch(() => {});
 </script>
 </body>
 </html>
