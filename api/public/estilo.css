@@ -119,9 +119,41 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background
 .chave-nova p { margin: 0 0 6px; }
 .chave-nova code { word-break: break-all; font-size: 13px; }
 .marcar { flex-direction: row; align-items: center; gap: 6px; }
+/* Documentos externos (XML / DANFE) e comparação */
+.importados { display: flex; flex-direction: column; gap: 8px; }
+.importado { border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+.importado .titulo-linha { margin-bottom: 0; }
+.importado .avisos { margin: 6px 0 0; }
+.quadro-divergencias { border-top: 1px solid var(--borda); margin: 12px 0; padding-top: 10px; }
+.quadro-divergencias h3, .lado h3 { margin: 0; font-size: 14px; }
+.quadro-divergencias h3 small { font-weight: 400; color: var(--suave); margin-left: 6px; }
+table.divergencias td.v { white-space: normal; overflow-wrap: anywhere; min-width: 90px; }
+table.divergencias code { white-space: nowrap; font-size: 11px; }
+table.divergencias tr.grupo td { background: var(--fundo); font-weight: 600; font-size: 12px; }
+table.divergencias tr.sit-incompleto td { color: var(--suave); }
+.diverge { background: color-mix(in srgb, var(--erro) 16%, transparent); color: var(--erro); font-weight: 600; border-radius: 3px; }
+.erro-txt { color: var(--erro); }
+.area-lado { margin-top: 12px; }
+.lado-a-lado { display: grid; gap: 12px; grid-template-columns: repeat(var(--colunas, 2), minmax(0, 1fr)); }
+.lado-a-lado.colunas-1 { --colunas: 1; } .lado-a-lado.colunas-3 { --colunas: 3; }
+.lado { border: 1px solid var(--borda); border-radius: 8px; padding: 10px; min-width: 0; }
+.lado-nota { border-top: 3px solid var(--primaria); }
+.lado-espelho { border-top: 3px solid var(--ok); }
+.lado-danfe { border-top: 3px solid var(--alerta); }
+.lado-titulo { color: var(--suave); font-size: 12px; margin-bottom: 8px; }
+.lado dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 10px; font-size: 12px; }
+.lado dt { color: var(--suave); }
+.lado dd { margin: 0; overflow-wrap: anywhere; }
+.lado dl.lado-totais dd { text-align: right; }
+table.itens-lado td, table.itens-lado th { font-size: 12px; padding: 4px; }
+iframe.pdf { width: 100%; height: 70vh; border: 1px solid var(--borda); border-radius: 8px; margin-top: 10px; }
+label.em-linha { flex-direction: row; align-items: center; gap: 6px; }
+.form-danfe input { width: 100%; }
+@media (max-width: 1000px) { .lado-a-lado.colunas-3 { --colunas: 1; } }
 @media (max-width: 720px) {
   .duas { grid-template-columns: 1fr; }
   .grade .largo { grid-column: span 1; }
   .saude { margin-left: 0; }
   .conta { width: 100%; justify-content: space-between; }
+  .lado-a-lado { --colunas: 1 !important; }
 }

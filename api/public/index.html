@@ -28,6 +28,19 @@
   <!-- ======================= NOVA NOTA ======================= -->
   <section id="aba-simular" class="painel">
     <form id="form-nota" autocomplete="off">
+      <div class="cartao" id="bloco-importacao">
+        <div class="titulo-linha">
+          <h2>Documentos externos <small>opcional: preencha a nota a partir de um XML e compare com o cálculo</small></h2>
+          <div class="acoes">
+            <button type="button" class="sec" id="importar-xml">Utilizar dados de XML</button>
+            <button type="button" class="sec" id="importar-danfe">Importar DANFE (PDF)</button>
+          </div>
+        </div>
+        <input type="file" id="arquivo-xml" accept=".xml,application/xml,text/xml" hidden>
+        <input type="file" id="arquivo-danfe" accept=".pdf,application/pdf" hidden>
+        <div id="importados" class="importados"><p class="ajuda">Aceita XML de NF-e (com os grupos IBSCBS) ou de NFS-e nacional. O DANFE/DANFSe em PDF é lido automaticamente (melhor esforço) e você pode corrigir os valores.</p></div>
+      </div>
+
       <div class="cartao">
         <h2>Operação</h2>
         <div class="grade">
@@ -223,6 +236,7 @@
   </tr>
 </template>
 
+<script src="/comparacao-ui.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

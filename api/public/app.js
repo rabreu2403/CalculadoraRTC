@@ -14,10 +14,9 @@ const hoje = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 let tipo = 'material';
 
 async function api(caminho, opcoes = {}) {
-  const r = await fetch(caminho, {
-    ...opcoes,
-    headers: opcoes.body ? { 'Content-Type': 'application/json' } : undefined,
-  });
+  const { tipoConteudo, cabecalhos, ...resto } = opcoes;
+  const headers = { ...(opcoes.body ? { 'Content-Type': tipoConteudo || 'application/json' } : {}), ...(cabecalhos || {}) };
+  const r = await fetch(caminho, { ...resto, headers });
   const texto = await r.text();
   let corpo = texto;
   try { corpo = JSON.parse(texto); } catch { /* texto puro */ }
@@ -133,7 +132,7 @@ async function carregarMunicipios(selecionar) {
   const lista = await api(`/api/catalogos/municipios?siglaUf=${form.uf.value}`).catch(() => []);
   form.municipio.innerHTML = lista.map((m) => `<option value="${m.codigo}">${esc(m.nome)} (${m.codigo})</option>`).join('');
   if (selecionar && lista.some((m) => String(m.codigo) === String(selecionar))) form.municipio.value = selecionar;
-  atualizarAliquotas();
+  await atualizarAliquotas();
 }
 form.uf.addEventListener('change', () => carregarMunicipios());
 form.municipio.addEventListener('change', atualizarAliquotas);
@@ -197,7 +196,7 @@ function definirRegime() {
   const simples = form.regime.value === 'simples';
   $('#bloco-simples').classList.toggle('oculto', !simples);
   $$('.so-regular').forEach((e) => e.classList.toggle('oculto', simples));
-  atualizarAliquotas();
+  return atualizarAliquotas();
 }
 form.data.addEventListener('change', () => { atualizarAliquotas(); carregarClassificacoes(); carregarAtividades(); });
 
@@ -289,9 +288,23 @@ form.addEventListener('submit', async (ev) => {
   botoes.forEach((b) => { b.disabled = true; });
   try {
     const nota = montarNota();
+    if (importado.xml || importado.danfe) nota.origem = { xml: importado.xml || undefined, danfe: importado.danfe || undefined };
     const r = acao === 'salvar'
       ? await api('/api/notas', { method: 'POST', body: JSON.stringify(nota) })
       : await api('/api/simular', { method: 'POST', body: JSON.stringify(nota) });
+    if (acao === 'salvar' && importado.arquivoDanfe && r.id) {
+      // O PDF do DANFE vai junto da nota salva (só o dono vê).
+      try {
+        const d = await api(`/api/notas/${r.id}/danfe-externo`, {
+          method: 'PUT', body: importado.arquivoDanfe, tipoConteudo: 'application/pdf',
+          cabecalhos: { 'X-Nome-Arquivo': encodeURIComponent(importado.arquivoDanfe.name || 'danfe.pdf') },
+        });
+        r.comparacao = d.comparacao;
+        r.importados = { ...(r.importados || {}), danfe: { modelo: d.danfe.modelo, temPdf: true } };
+      } catch (e2) {
+        (r.avisos = r.avisos || []).push(`A nota foi salva, mas o PDF do DANFE não: ${e2.message}`);
+      }
+    }
     $('#resultado').innerHTML = renderResultado(r, acao === 'salvar');
     $('#resultado').scrollIntoView({ behavior: 'smooth' });
   } catch (e) {
@@ -315,7 +328,14 @@ const SELO = {
 };
 const selo = (s) => `<span class="selo ${SELO[s] || ''}">${esc(String(s || '').replace(/_/g, ' ').toLowerCase())}</span>`;
 
+const resultados = new Map(); // dados de cada resultado desenhado (para comparar lado a lado)
+let seqResultado = 0;
+
 function renderResultado(n, salva) {
+  const chave = String(++seqResultado);
+  resultados.set(chave, { nota: n, salva, documento: salva ? null : importado.documento, danfe: salva ? null : importado.danfe,
+    pdfDanfe: salva ? null : urlPdfDanfe() });
+  const temImportado = !!(n.comparacao || n.importados?.xml || n.importados?.danfe);
   const t = n.totais || {};
   const simples = n.regime === 'simples';
   const avisos = (n.avisos || []).map((a) => `<div class="avisos">${esc(a)}</div>`).join('');
@@ -325,6 +345,11 @@ function renderResultado(n, salva) {
       ${n.tipo === 'servico' ? `<a href="/api/notas/${n.id}/danfse" target="_blank">DANFSe oficial (PDF)</a>` : ''}
       ${n.tipo === 'servico' || !simples ? `<a href="/api/notas/${n.id}/xml">XML</a>` : ''}
       <a href="/api/notas/${n.id}?detalhe=completo" target="_blank">JSON completo</a>
+      <a href="/notas/${n.id}/comparar" target="_blank">Comparar nota × espelho × DANFE</a>
+    </div>` : '';
+  const botoesComparar = temImportado ? `<div class="acoes">
+      <button type="button" class="sec" data-divergencias="${chave}">Mostrar divergências</button>
+      <button type="button" class="sec" data-lado="${chave}">Comparar lado a lado</button>
     </div>` : '';
   const linhas = (n.itens || []).map((i) => `
     <tr>
@@ -339,7 +364,7 @@ function renderResultado(n, salva) {
       <td class="v">${moeda(i.tributos?.ibs)}</td>
       <td class="v"><b>${moeda(i.tributos?.total)}</b></td>
     </tr>`).join('');
-  return `<div class="cartao">
+  return `<div class="cartao" data-resultado="${chave}">
     <div class="titulo-linha">
       <h2>${salva ? `Nota nº ${n.numero} salva` : 'Resultado da simulação'} ${selo(n.situacao)}</h2>
       ${links}
@@ -359,6 +384,9 @@ function renderResultado(n, salva) {
       <tbody>${linhas}</tbody>
     </table></div>
     <p class="memoria">Calculado por ${esc(n.versoes?.calculadora || '')} ${n.versoes?.versaoApp ? `v${esc(n.versoes.versaoApp)}` : ''} ${n.versoes?.versaoDb ? `· base ${esc(n.versoes.versaoDb)}` : ''}</p>
+    ${n.comparacao ? `<div class="area-divergencias">${ComparacaoUI.quadro(n.comparacao, { titulo: 'Divergências entre as tags' })}</div>` : '<div class="area-divergencias oculto"></div>'}
+    ${botoesComparar}
+    <div class="area-lado oculto"></div>
   </div>`;
 }
 
@@ -366,6 +394,190 @@ function memoria(g) {
   const m = g?.IBSCBS?.memoriaCalculo || g?.memoriaCalculo;
   if (!m) return '';
   return `<details><summary>memória de cálculo</summary><div class="memoria">${Object.entries(m).map(([k, v]) => `<p><b>${esc(k)}</b>: ${esc(v)}</p>`).join('')}</div></details>`;
+}
+
+
+// ------------------------------------------------------------------ Documentos externos (XML / DANFE)
+const importado = { xml: null, nomeXml: null, documento: null, avisosXml: [], danfe: null, arquivoDanfe: null };
+let urlDanfe = null;
+function urlPdfDanfe() {
+  if (!importado.arquivoDanfe) return null;
+  if (!urlDanfe) urlDanfe = URL.createObjectURL(importado.arquivoDanfe);
+  return urlDanfe;
+}
+
+$('#importar-xml').addEventListener('click', () => $('#arquivo-xml').click());
+$('#importar-danfe').addEventListener('click', () => $('#arquivo-danfe').click());
+
+$('#arquivo-xml').addEventListener('change', async (ev) => {
+  const arquivo = ev.target.files[0];
+  ev.target.value = '';
+  if (!arquivo) return;
+  const botao = $('#importar-xml');
+  botao.disabled = true;
+  try {
+    if (arquivo.size > 6 * 1024 * 1024) throw new Error('O XML passa de 6 MB.');
+    const xml = await arquivo.text();
+    const r = await api('/api/importar/xml', { method: 'POST', body: xml, tipoConteudo: 'application/xml' });
+    Object.assign(importado, { xml, nomeXml: arquivo.name, documento: r.documento, avisosXml: r.avisos || [] });
+    const avisos = await preencherFormulario(r.nota);
+    importado.avisosXml.push(...avisos);
+    desenharImportados();
+    $('#resultado').innerHTML = '';
+  } catch (e) {
+    desenharImportados(`Não foi possível usar o XML: ${e.message}`);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+$('#arquivo-danfe').addEventListener('change', async (ev) => {
+  const arquivo = ev.target.files[0];
+  ev.target.value = '';
+  if (!arquivo) return;
+  const botao = $('#importar-danfe');
+  botao.disabled = true;
+  try {
+    if (arquivo.size > 10 * 1024 * 1024) throw new Error('O PDF passa de 10 MB.');
+    const r = await api('/api/importar/danfe', { method: 'POST', body: arquivo, tipoConteudo: 'application/pdf' });
+    if (urlDanfe) { URL.revokeObjectURL(urlDanfe); urlDanfe = null; }
+    Object.assign(importado, { danfe: r.danfe, arquivoDanfe: arquivo });
+    desenharImportados();
+  } catch (e) {
+    desenharImportados(`Não foi possível ler o DANFE: ${e.message}`);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+/** Preenche a tela com a nota lida do XML. Devolve avisos do que não deu para preencher. */
+async function preencherFormulario(n) {
+  const avisos = [];
+  form.regime.value = n.regime === 'simples' ? 'simples' : 'regular';
+  if (n.dataFatoGerador) form.data.value = n.dataFatoGerador;
+  definirTipo(n.tipo === 'servico' ? 'servico' : 'material');
+  if (n.uf && [...form.uf.options].some((o) => o.value === n.uf)) {
+    form.uf.value = n.uf;
+    await carregarMunicipios(n.municipio);
+    if (n.municipio && String(form.municipio.value) !== String(n.municipio)) avisos.push(`Município ${n.municipio} do XML não encontrado na tabela oficial: confira o município.`);
+  } else if (n.uf) {
+    avisos.push(`UF ${n.uf} do XML não encontrada: confira a UF e o município.`);
+  }
+  await definirRegime();
+  const a = n.aliquotas || {};
+  if (!form.cbs.disabled && a.cbs !== null && a.cbs !== undefined) {
+    form.cbs.dataset.auto = 'nao';
+    form.cbs.value = a.cbs; form.ibsUf.value = a.ibsUf ?? ''; form.ibsMun.value = a.ibsMun ?? '';
+  }
+  if (n.simples?.crt && [...form.crt.options].some((o) => o.value === n.simples.crt)) form.crt.value = n.simples.crt;
+  const doc = (d) => ComparacaoUI.docFmt(d).replace('—', '');
+  form.emitDoc.value = doc(n.emitente?.cnpj || n.emitente?.cpf);
+  form.emitNome.value = n.emitente?.nome || '';
+  form.destDoc.value = doc(n.destinatario?.cpfCnpj);
+  form.destNome.value = n.destinatario?.nome || '';
+  form.observacoes.value = n.observacoes || '';
+  $('#linhas').innerHTML = '';
+  for (const it of n.itens || []) {
+    adicionarItem({
+      descricao: it.descricao || '', codigo: it.ncm || it.nbs || '', cClassTrib: it.cClassTrib || '', cst: it.cst || '',
+      quantidade: it.quantidade ?? 1, unidade: it.unidade || 'UN', valorUnitario: it.valorUnitario ?? 0,
+      desconto: it.desconto || 0, outros: it.outros || 0,
+    });
+  }
+  $$('#linhas [name="cst"]').forEach((i) => { if (i.value) i.dataset.manual = '1'; });
+  return avisos;
+}
+
+function desenharImportados(erro) {
+  const partes = [];
+  if (erro) partes.push(`<div class="falha">${esc(erro)}</div>`);
+  const d = importado.documento;
+  if (d) {
+    partes.push(`<div class="importado">
+      <div class="titulo-linha"><div><span class="selo ok">XML</span> <b>${esc(d.modelo)} nº ${esc(d.numero || '—')}</b>
+        · ${d.itens.length} ${d.itens.length === 1 ? 'item' : 'itens'} · ${esc(importado.nomeXml || '')}
+        ${d.chave ? `<div class="memoria">chave ${esc(d.chave)}</div>` : ''}</div>
+        <button type="button" class="sec" data-remover="xml">Remover XML</button></div>
+      ${(importado.avisosXml || []).map((a) => `<div class="avisos">${esc(a)}</div>`).join('')}
+      <p class="memoria">A tela foi preenchida com os dados do XML. Ao simular ou salvar, as tags de CBS/IBS do XML são comparadas com o cálculo oficial.</p>
+    </div>`);
+  }
+  const f = importado.danfe;
+  if (f) {
+    partes.push(`<div class="importado">
+      <div class="titulo-linha"><div><span class="selo ok">DANFE</span> <b>${esc(f.modelo === 'desconhecido' ? 'PDF' : f.modelo)}${f.numero ? ` nº ${esc(f.numero)}` : ''}</b>
+        · ${f.camposEncontrados || 0} campos lidos do PDF · ${esc(importado.arquivoDanfe?.name || '')}</div>
+        <div class="acoes">${importado.arquivoDanfe ? `<a href="${urlPdfDanfe()}" target="_blank">ver PDF</a>` : ''}
+        <button type="button" class="sec" data-remover="danfe">Remover DANFE</button></div></div>
+      ${(f.avisos || []).map((a) => `<div class="avisos">${esc(a)}</div>`).join('')}
+      <details><summary>conferir / corrigir os valores lidos do DANFE</summary>
+        <div id="form-danfe">${ComparacaoUI.formDanfe(f)}</div>
+        <div class="botoes"><button type="button" class="sec" id="aplicar-danfe">Aplicar correções</button></div>
+      </details>
+    </div>`);
+  }
+  if (!partes.length) partes.push('<p class="ajuda">Aceita XML de NF-e (com os grupos IBSCBS) ou de NFS-e nacional. O DANFE/DANFSe em PDF é lido automaticamente (melhor esforço) e você pode corrigir os valores.</p>');
+  $('#importados').innerHTML = partes.join('');
+}
+
+$('#importados').addEventListener('click', (ev) => {
+  const qual = ev.target.dataset.remover;
+  if (qual === 'xml') Object.assign(importado, { xml: null, nomeXml: null, documento: null, avisosXml: [] });
+  if (qual === 'danfe') {
+    if (urlDanfe) { URL.revokeObjectURL(urlDanfe); urlDanfe = null; }
+    Object.assign(importado, { danfe: null, arquivoDanfe: null });
+  }
+  if (qual) { desenharImportados(); return; }
+  if (ev.target.id === 'aplicar-danfe') {
+    importado.danfe = ComparacaoUI.aplicarCorrecoes(importado.danfe, ComparacaoUI.lerCorrecoes($('#form-danfe')));
+    desenharImportados();
+  }
+});
+
+// Botões dos resultados: "Mostrar divergências" e "Comparar lado a lado"
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-divergencias], [data-lado]');
+  if (!b) return;
+  const chave = b.dataset.divergencias || b.dataset.lado;
+  const reg = resultados.get(chave);
+  const cartao = b.closest('[data-resultado]');
+  if (!reg || !cartao) return;
+  b.disabled = true;
+  try {
+    await completarRegistro(reg);
+    if (b.dataset.divergencias) {
+      const area = cartao.querySelector('.area-divergencias');
+      area.innerHTML = ComparacaoUI.quadro(reg.nota.comparacao, { titulo: 'Divergências entre as tags', aberto: true });
+      area.classList.remove('oculto');
+      ComparacaoUI.destacar(cartao, reg.nota.comparacao);
+      area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      const area = cartao.querySelector('.area-lado');
+      const extra = reg.pdfDanfe ? `<p><a href="${reg.pdfDanfe}" target="_blank">abrir o PDF do DANFE</a></p>` : '';
+      area.innerHTML = ComparacaoUI.ladoALado({ documento: reg.documento, espelho: reg.nota, danfe: reg.danfe, extraDanfe: extra });
+      area.classList.toggle('oculto');
+      ComparacaoUI.destacar(cartao, reg.nota.comparacao);
+      if (!area.classList.contains('oculto')) area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } catch (e) {
+    mostrarErro(e.corpo || { erro: e.message });
+  } finally {
+    b.disabled = false;
+  }
+});
+
+/** Para nota salva, busca o XML/DANFE guardados e as divergências. */
+async function completarRegistro(reg) {
+  if (!reg.salva || !reg.nota.id || reg.completo) return;
+  const [completa, comparacao] = await Promise.all([
+    api(`/api/notas/${reg.nota.id}`),
+    api(`/api/notas/${reg.nota.id}/divergencias`),
+  ]);
+  reg.documento = completa.documentoOrigem;
+  reg.danfe = completa.danfe;
+  reg.pdfDanfe = completa.importados?.danfe?.temPdf ? `/api/notas/${reg.nota.id}/danfe-externo` : null;
+  reg.nota = { ...completa, comparacao };
+  reg.completo = true;
 }
 
 // ------------------------------------------------------------------ Notas salvas
@@ -392,6 +604,7 @@ async function carregarNotas(pagina) {
       <td class="links">
         <a href="#" data-ver="${n.id}">abrir</a>
         <a href="/notas/${n.id}/espelho" target="_blank">espelho</a>
+        <a href="/notas/${n.id}/comparar" target="_blank" title="Comparar com XML e DANFE importados">comparar${n.importados?.xml || n.importados?.danfe ? ' ●' : ''}</a>
         ${n.tipo === 'servico' ? `<a href="/api/notas/${n.id}/danfse" target="_blank">DANFSe</a>` : ''}
         ${!n.dono || n.dono.id === eu.id ? `<a href="#" data-recalc="${n.id}">recalcular</a>
         <a href="#" data-excluir="${n.id}">excluir</a>` : ''}

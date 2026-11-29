@@ -62,6 +62,23 @@ Para parar: `docker compose down` (as notas continuam salvas no volume `pgdados`
 4. Em **Notas salvas** você reabre, recalcula, exclui, imprime o espelho e baixa o **DANFSe oficial (PDF)** das notas de serviço.
 5. Em **Sistema** você vê as versões em uso e o histórico do agente de atualização.
 
+### Importar XML e DANFE de outro sistema e comparar
+
+* **Utilizar dados de XML** (tela Nova nota): carrega um XML de **NF-e** (com os grupos `IBSCBS` da Reforma)
+  ou de **NFS-e nacional** gerado em outro ambiente e preenche a tela (operação, emitente, destinatário, itens,
+  CST/cClassTrib, alíquotas). Ao simular ou salvar, o resultado mostra no final as **divergências entre as tags
+  do XML** (`vBC`, `pCBS`, `vCBS`, `vIBSUF`, `vIBSMun`, `vIBS`, `vIS`, CST, cClassTrib, totais `IBSCBSTot`)
+  e o que a calculadora oficial calculou (diferença de até R$ 0,01 conta como igual).
+* **Importar DANFE (PDF)**: lê o DANFE/DANFSe criado fora do simulador. A leitura é de **melhor esforço**:
+  usa o texto do PDF (sem OCR) e procura cada valor pelo rótulo impresso acima dele. No DANFSe oficial da
+  Receita todos os campos de CBS/IBS são lidos; em DANFE de NF-e o layout varia por emissor, então confira
+  e corrija os valores em "conferir / corrigir". PDF escaneado (imagem) não tem texto: digite os valores.
+* **Mostrar divergências** e **Comparar lado a lado**: aparecem quando há XML e/ou DANFE importado e põem
+  nota (XML) × espelho (cálculo) × DANFE lado a lado, destacando os campos que não batem. Em uma nota
+  salva, a página `/notas/{id}/comparar` (link "comparar" em Notas salvas) permite importar ou trocar o
+  XML e o DANFE depois, salvar correções dos valores do DANFE e baixar os arquivos importados.
+* O XML e o PDF importados ficam gravados **na própria nota**, visíveis só para quem é dono dela.
+
 ### Sobre as alíquotas
 
 * **2026**: a calculadora aplica as alíquotas oficiais de teste (CBS 0,9% e IBS 0,1%) e não aceita outras.

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparar nota</title>
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="icon" href="/logo-blendit.png">
+</head>
+<body>
+<header class="topo">
+  <a class="logo-fundo" href="/"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <div class="marca">
+    <strong id="titulo">Comparar nota × espelho × DANFE</strong>
+    <span>Nota = XML importado · Espelho = cálculo oficial no simulador · DANFE = PDF importado</span>
+  </div>
+  <nav><a class="aba" href="/">← Voltar ao simulador</a></nav>
+</header>
+
+<main>
+  <div class="cartao">
+    <div class="titulo-linha">
+      <h2>Documentos desta nota</h2>
+      <div class="acoes">
+        <button type="button" class="sec" id="importar-xml">Importar XML</button>
+        <button type="button" class="sec" id="importar-danfe">Importar DANFE (PDF)</button>
+        <button type="button" id="mostrar-divergencias">Mostrar divergências</button>
+      </div>
+    </div>
+    <input type="file" id="arquivo-xml" accept=".xml,application/xml,text/xml" hidden>
+    <input type="file" id="arquivo-danfe" accept=".pdf,application/pdf" hidden>
+    <div id="situacao" class="importados">Carregando…</div>
+  </div>
+
+  <div class="cartao oculto" id="cartao-divergencias">
+    <div class="titulo-linha">
+      <h2>Divergências</h2>
+      <label class="em-linha"><input type="checkbox" id="so-divergentes" checked> só as divergentes</label>
+    </div>
+    <div id="divergencias"></div>
+  </div>
+
+  <div class="cartao">
+    <h2>Lado a lado</h2>
+    <div id="lado"></div>
+  </div>
+
+  <div class="cartao oculto" id="cartao-danfe">
+    <div class="titulo-linha">
+      <h2>DANFE importado</h2>
+      <div class="acoes"><a id="baixar-danfe" href="#" target="_blank">abrir o PDF</a></div>
+    </div>
+    <details>
+      <summary>conferir / corrigir os valores lidos do PDF</summary>
+      <p class="ajuda">A leitura do PDF é automática e pode errar ou não achar um campo (ex.: DANFE escaneado ou com layout diferente). Corrija aqui; as correções ficam salvas nesta nota.</p>
+      <div id="form-danfe"></div>
+      <div class="botoes"><button type="button" class="sec" id="salvar-correcoes">Salvar correções</button></div>
+    </details>
+    <div id="pdf-danfe"></div>
+  </div>
+</main>
+
+<script src="/comparacao-ui.js"></script>
+<script>
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const { esc } = ComparacaoUI;
+  const id = location.pathname.split('/')[2];
+  let nota = null;
+  let comparacao = null;
+
+  async function api(caminho, opcoes = {}) {
+    const { tipoConteudo, cabecalhos, ...resto } = opcoes;
+    const headers = { ...(opcoes.body ? { 'Content-Type': tipoConteudo || 'application/json' } : {}), ...(cabecalhos || {}) };
+    const r = await fetch(caminho, { ...resto, headers });
+    if (r.status === 401) { location.href = `/entrar.html?volta=${encodeURIComponent(location.pathname)}`; throw new Error('Faça login.'); }
+    if (r.status === 204) return null;
+    const texto = await r.text();
+    let corpo = texto;
+    try { corpo = JSON.parse(texto); } catch { /* texto */ }
+    if (!r.ok) throw new Error(corpo?.erro || `Erro ${r.status}`);
+    return corpo;
+  }
+
+  async function carregar() {
+    [nota, comparacao] = await Promise.all([api(`/api/notas/${id}`), api(`/api/notas/${id}/divergencias`)]);
+    desenhar();
+  }
+
+  function desenhar(erro) {
+    document.title = `Comparar nota nº ${nota.numero}`;
+    $('#titulo').textContent = `Comparar nota nº ${nota.numero} × espelho × DANFE`;
+    const doc = nota.documentoOrigem;
+    const danfe = nota.danfe;
+    const temPdf = nota.importados?.danfe?.temPdf;
+    $('#situacao').innerHTML = `${erro ? `<div class="falha">${esc(erro)}</div>` : ''}
+      <div class="importado"><div class="titulo-linha"><div><span class="selo ${doc ? 'ok' : ''}">XML</span>
+        ${doc ? `<b>${esc(doc.modelo)} nº ${esc(doc.numero || '—')}</b> · ${doc.itens.length} ${doc.itens.length === 1 ? 'item' : 'itens'}${doc.chave ? ` · chave ${esc(doc.chave)}` : ''}` : 'nenhum XML importado nesta nota'}</div>
+        ${doc ? `<div class="acoes"><a href="/api/notas/${id}/xml-origem">baixar XML</a><button type="button" class="sec" data-remover="xml-origem">Remover</button></div>` : ''}</div></div>
+      <div class="importado"><div class="titulo-linha"><div><span class="selo">Espelho</span> <b>nota nº ${nota.numero}</b> · ${esc(nota.situacao)} · <a href="/notas/${id}/espelho" target="_blank">abrir espelho</a></div></div></div>
+      <div class="importado"><div class="titulo-linha"><div><span class="selo ${danfe ? 'ok' : ''}">DANFE</span>
+        ${danfe ? `<b>${esc(danfe.modelo === 'desconhecido' ? 'PDF' : danfe.modelo)}${danfe.numero ? ` nº ${esc(danfe.numero)}` : ''}</b> · ${danfe.camposEncontrados || 0} campos lidos${danfe.corrigidos?.length ? ` · ${danfe.corrigidos.length} corrigidos à mão` : ''}` : 'nenhum DANFE importado nesta nota'}</div>
+        ${danfe ? '<div class="acoes"><button type="button" class="sec" data-remover="danfe-externo">Remover</button></div>' : ''}</div>
+        ${(danfe?.avisos || []).map((a) => `<div class="avisos">${esc(a)}</div>`).join('')}</div>
+      <p class="memoria">${esc(resumoTexto())}</p>`;
+    $('#mostrar-divergencias').disabled = !doc && !danfe;
+    $('#mostrar-divergencias').title = !doc && !danfe ? 'Importe um XML e/ou um DANFE para comparar' : '';
+
+    const extra = temPdf ? `<p><a href="/api/notas/${id}/danfe-externo" target="_blank">abrir o PDF do DANFE</a></p>` : '';
+    $('#lado').innerHTML = ComparacaoUI.ladoALado({ documento: doc, espelho: nota, danfe, extraDanfe: extra });
+
+    $('#cartao-danfe').classList.toggle('oculto', !danfe);
+    if (danfe) {
+      $('#form-danfe').innerHTML = ComparacaoUI.formDanfe(danfe);
+      $('#baixar-danfe').href = `/api/notas/${id}/danfe-externo`;
+      $('#baixar-danfe').classList.toggle('oculto', !temPdf);
+      $('#pdf-danfe').innerHTML = temPdf ? `<iframe class="pdf" src="/api/notas/${id}/danfe-externo" title="PDF do DANFE"></iframe>` : '';
+    }
+    if (!$('#cartao-divergencias').classList.contains('oculto')) mostrarDivergencias(false);
+  }
+
+  function resumoTexto() {
+    const r = comparacao?.resumo || {};
+    if (!nota.documentoOrigem && !nota.danfe) return 'Importe o XML e/ou o PDF do DANFE desta nota para comparar com o espelho.';
+    return r.divergencias ? `${r.divergencias} divergência(s) em ${r.comparados} campos comparados.` : `Sem divergências nos ${r.comparados || 0} campos comparados.`;
+  }
+
+  function mostrarDivergencias(rolar = true) {
+    const so = $('#so-divergentes').checked;
+    $('#divergencias').innerHTML = `<p>${ComparacaoUI.resumo(comparacao)}</p>
+      ${(comparacao.avisos || []).map((a) => `<div class="memoria">${esc(a)}</div>`).join('')}
+      ${ComparacaoUI.tabela(comparacao, { soDivergentes: so })}`;
+    $('#cartao-divergencias').classList.remove('oculto');
+    ComparacaoUI.destacar($('#lado'), comparacao);
+    if (rolar) $('#cartao-divergencias').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('#mostrar-divergencias').addEventListener('click', () => mostrarDivergencias());
+  $('#so-divergentes').addEventListener('change', () => mostrarDivergencias(false));
+
+  $('#importar-xml').addEventListener('click', () => $('#arquivo-xml').click());
+  $('#importar-danfe').addEventListener('click', () => $('#arquivo-danfe').click());
+  $('#arquivo-xml').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    try {
+      await api(`/api/notas/${id}/xml-origem`, { method: 'PUT', body: await f.text(), tipoConteudo: 'application/xml' });
+      await carregar();
+    } catch (e) { desenhar(`Não foi possível usar o XML: ${e.message}`); }
+  });
+  $('#arquivo-danfe').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    try {
+      await api(`/api/notas/${id}/danfe-externo`, {
+        method: 'PUT', body: f, tipoConteudo: 'application/pdf', cabecalhos: { 'X-Nome-Arquivo': encodeURIComponent(f.name) },
+      });
+      await carregar();
+    } catch (e) { desenhar(`Não foi possível ler o DANFE: ${e.message}`); }
+  });
+  $('#salvar-correcoes').addEventListener('click', async () => {
+    const correcoes = ComparacaoUI.lerCorrecoes($('#form-danfe'));
+    if (!Object.keys(correcoes).length) return;
+    try {
+      await api(`/api/notas/${id}/danfe-externo`, { method: 'PATCH', body: JSON.stringify({ correcoes }) });
+      await carregar();
+    } catch (e) { desenhar(`Não foi possível salvar: ${e.message}`); }
+  });
+  $('#situacao').addEventListener('click', async (ev) => {
+    const qual = ev.target.dataset.remover;
+    if (!qual) return;
+    if (!ev.target.dataset.confirmar) { ev.target.dataset.confirmar = '1'; ev.target.textContent = 'confirmar remoção'; return; }
+    await api(`/api/notas/${id}/${qual}`, { method: 'DELETE' });
+    await carregar();
+  });
+
+  carregar().catch((e) => { $('#situacao').innerHTML = `<div class="falha">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
