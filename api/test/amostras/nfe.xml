@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+<NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+<infNFe Id="NFe35261112345678000195550010000004211000004218" versao="4.00">
+<ide><cUF>35</cUF><cNF>00000421</cNF><natOp>VENDA</natOp><mod>55</mod><serie>1</serie><nNF>421</nNF>
+<dhEmi>2026-11-20T10:15:00-03:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><cMunFG>3550308</cMunFG><tpImp>1</tpImp><tpEmis>1</tpEmis><tpAmb>2</tpAmb></ide>
+<emit><CNPJ>12345678000195</CNPJ><xNome>Empresa Exemplo &amp; Filhos Ltda</xNome>
+<enderEmit><xLgr>Rua A</xLgr><nro>1</nro><xBairro>Centro</xBairro><cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF><CEP>01001000</CEP></enderEmit>
+<IE>123456789</IE><CRT>3</CRT></emit>
+<dest><CNPJ>98765432000198</CNPJ><xNome>Cliente Exemplo S.A.</xNome></dest>
+<det nItem="1">
+<prod><cProd>001</cProd><cEAN>SEM GTIN</cEAN><xProd>Arroz tipo 1 (cesta basica)</xProd><NCM>10063021</NCM><CFOP>5102</CFOP>
+<uCom>KG</uCom><qCom>20.0000</qCom><vUnCom>5.0000000000</vUnCom><vProd>100.00</vProd><uTrib>KG</uTrib><qTrib>20.0000</qTrib><vUnTrib>5.0000000000</vUnTrib><indTot>1</indTot></prod>
+<imposto>
+<IBSCBS><CST>200</CST><cClassTrib>200003</cClassTrib>
+<gIBSCBS><vBC>100.00</vBC>
+<gIBSUF><pIBSUF>0.1000</pIBSUF><gRed><pRedAliq>100.0000</pRedAliq><pAliqEfet>0.0000</pAliqEfet></gRed><vIBSUF>0.00</vIBSUF></gIBSUF>
+<gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>
+<vIBS>0.00</vIBS>
+<gCBS><pCBS>0.9000</pCBS><gRed><pRedAliq>100.0000</pRedAliq><pAliqEfet>0.0000</pAliqEfet></gRed><vCBS>0.00</vCBS></gCBS>
+</gIBSCBS></IBSCBS>
+</imposto></det>
+<det nItem="2">
+<prod><cProd>002</cProd><cEAN>SEM GTIN</cEAN><xProd>Notebook 14"</xProd><NCM>84713012</NCM><CFOP>5102</CFOP>
+<uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>3500.0000000000</vUnCom><vProd>7000.00</vProd><uTrib>UN</uTrib><qTrib>2.0000</qTrib><vUnTrib>3500.0000000000</vUnTrib>
+<vFrete>50.00</vFrete><vDesc>200.00</vDesc><indTot>1</indTot></prod>
+<imposto>
+<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib>
+<gIBSCBS><vBC>6850.00</vBC>
+<gIBSUF><pIBSUF>0.1000</pIBSUF><vIBSUF>6.85</vIBSUF></gIBSUF>
+<gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>
+<vIBS>6.85</vIBS>
+<gCBS><pCBS>0.9000</pCBS><vCBS>61.70</vCBS></gCBS>
+</gIBSCBS></IBSCBS>
+</imposto></det>
+<total>
+<ICMSTot><vBC>0.00</vBC><vICMS>0.00</vICMS><vProd>7100.00</vProd><vFrete>50.00</vFrete><vDesc>200.00</vDesc><vNF>6950.00</vNF></ICMSTot>
+<IBSCBSTot><vBCIBSCBS>6950.00</vBCIBSCBS>
+<gIBS><gIBSUF><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSUF>6.85</vIBSUF></gIBSUF><gIBSMun><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>6.85</vIBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gIBS>
+<gCBS><vDif>0.00</vDif><vDevTrib>0.00</vDevTrib><vCBS>61.70</vCBS><vCredPres>0.00</vCredPres><vCredPresCondSus>0.00</vCredPresCondSus></gCBS>
+</IBSCBSTot>
+<vNFTot>6950.00</vNFTot>
+</total>
+</infNFe>
+</NFe>
+</nfeProc>

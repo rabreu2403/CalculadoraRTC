@@ -11,10 +11,14 @@ const auth = require('./auth');
 const oficiais = require('./oficiais');
 const { normalizarNota, calcular, ErroValidacao } = require('./simulacao');
 const { gerarXmlNfse } = require('./nfse-xml');
+const importacao = require('./importacao');
+const { comparar } = require('./comparacao');
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '8mb' })); // cabe o XML importado junto com a nota
+const corpoXml = express.text({ type: ['application/xml', 'text/xml', 'text/plain', 'application/octet-stream'], limit: '6mb' });
+const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stream'], limit: importacao.MAX_PDF });
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
 app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
@@ -32,16 +36,28 @@ const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 /** Calcula sem gravar. */
 app.post('/api/simular', rota(async (req, res) => {
   const nota = normalizarNota(req.body);
+  const origem = lerOrigem(req.body);
   const calc = await calcular(nota);
-  res.json(respostaSemGravar(nota, calc));
+  const resposta = respostaSemGravar(nota, calc);
+  if (origem.documento || origem.danfe) {
+    resposta.comparacao = comparar({ documento: origem.documento, espelho: resposta, danfe: origem.danfe });
+  }
+  res.json(resposta);
 }));
 
-/** Calcula e grava. */
+/** Calcula e grava. Com "origem", guarda junto o XML e/ou os dados do DANFE importados. */
 app.post('/api/notas', rota(async (req, res) => {
   const nota = normalizarNota(req.body);
+  const origem = lerOrigem(req.body);
   const id = crypto.randomUUID();
   const calc = await calcular(nota, id);
-  const salva = await repo.salvar(req.usuario.id, id, nota, calc);
+  let salva = await repo.salvar(req.usuario.id, id, nota, calc);
+  if (origem.documento) await repo.salvarXmlOrigem(req.usuario.id, id, origem.xml, origem.documento);
+  if (origem.danfe) await repo.salvarDanfe(req.usuario.id, id, { dados: origem.danfe });
+  if (origem.documento || origem.danfe) {
+    salva = await repo.buscar(req.usuario.id, id);
+    salva.comparacao = comparar({ documento: salva.documentoOrigem, espelho: salva, danfe: salva.danfe });
+  }
   res.status(201).location(`/api/notas/${id}`).json(salva);
 }));
 
@@ -115,6 +131,92 @@ app.get('/api/notas/:id/danfse', rota(async (req, res) => {
   } catch (e) {
     res.status(502).json({ erro: 'O gerador de DANFSe recusou o XML', detalhe: e.corpo || e.message });
   }
+}));
+
+// ---------------------------------------------------------------- Documentos externos (XML e DANFE)
+
+/** Lê um XML de NF-e/NFS-e e devolve os dados para preencher a nota + os valores de cada tag. Não grava nada. */
+app.post('/api/importar/xml', corpoXml, rota(async (req, res) => {
+  const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
+  res.json(importacao.lerXml(xml));
+}));
+
+/** Lê o PDF de um DANFE/DANFSe (melhor esforço). Não grava nada. */
+app.post('/api/importar/danfe', corpoPdf, rota(async (req, res) => {
+  if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o PDF com Content-Type: application/pdf.' });
+  res.json({ danfe: await importacao.lerDanfe(req.body) });
+}));
+
+/** Compara nota (XML), espelho (cálculo) e DANFE de uma nota salva. */
+app.get('/api/notas/:id/divergencias', rota(async (req, res) => {
+  const nota = await carregar(req, res);
+  if (nota) res.json(comparar({ documento: nota.documentoOrigem, espelho: nota, danfe: nota.danfe }));
+}));
+
+app.put('/api/notas/:id/xml-origem', corpoXml, rota(async (req, res) => {
+  const nota = await carregar(req, res);
+  if (!nota) return;
+  const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
+  const { documento, avisos } = importacao.lerXml(xml);
+  await repo.salvarXmlOrigem(req.usuario.id, nota.id, xml, documento);
+  res.json({ documento, avisos, comparacao: comparar({ documento, espelho: nota, danfe: nota.danfe }) });
+}));
+
+app.get('/api/notas/:id/xml-origem', rota(async (req, res) => {
+  if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Nota não encontrada' });
+  const r = await repo.lerXmlOrigem(req.usuario.id, req.params.id);
+  if (!r?.xml_origem) return res.status(404).json({ erro: 'Esta nota não tem XML importado' });
+  res.type('application/xml').attachment(`nota-${r.numero}-xml-importado.xml`).send(r.xml_origem);
+}));
+
+app.delete('/api/notas/:id/xml-origem', rota(async (req, res) => {
+  if (!UUID.test(req.params.id) || !(await repo.removerImportado(req.usuario.id, req.params.id, 'xml'))) {
+    return res.status(404).json({ erro: 'Nota não encontrada' });
+  }
+  res.status(204).end();
+}));
+
+app.put('/api/notas/:id/danfe-externo', corpoPdf, rota(async (req, res) => {
+  const nota = await carregar(req, res);
+  if (!nota) return;
+  if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o PDF com Content-Type: application/pdf.' });
+  let dados = await importacao.lerDanfe(req.body);
+  // Correções feitas à mão antes (por exemplo na tela Nova nota) continuam valendo.
+  const anteriores = nota.danfe?.corrigidos || [];
+  if (anteriores.length) {
+    const ler = (o, c) => c.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+    dados = importacao.aplicarCorrecoes(dados, Object.fromEntries(anteriores.map((c) => [c, ler(nota.danfe, c) ?? null])));
+  }
+  let nome = String(req.get('X-Nome-Arquivo') || '');
+  try { nome = decodeURIComponent(nome); } catch { /* como veio */ }
+  nome = nome.replace(/[^\w.\- ]/g, '').slice(0, 120) || null;
+  await repo.salvarDanfe(req.usuario.id, nota.id, { pdf: req.body, nomeArquivo: nome, dados });
+  res.json({ danfe: dados, comparacao: comparar({ documento: nota.documentoOrigem, espelho: nota, danfe: dados }) });
+}));
+
+/** Correções manuais dos valores do DANFE: { "totais.cbs": 12.34, ... } (null apaga o campo). */
+app.patch('/api/notas/:id/danfe-externo', rota(async (req, res) => {
+  const nota = await carregar(req, res);
+  if (!nota) return;
+  const dados = importacao.aplicarCorrecoes(nota.danfe, req.body?.correcoes || req.body);
+  await repo.atualizarDadosDanfe(req.usuario.id, nota.id, dados);
+  res.json({ danfe: dados, comparacao: comparar({ documento: nota.documentoOrigem, espelho: nota, danfe: dados }) });
+}));
+
+app.get('/api/notas/:id/danfe-externo', rota(async (req, res) => {
+  if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Nota não encontrada' });
+  const r = await repo.lerDanfePdf(req.usuario.id, req.params.id);
+  if (!r?.danfe_pdf) return res.status(404).json({ erro: 'Esta nota não tem PDF de DANFE importado' });
+  res.type('application/pdf');
+  res.set('Content-Disposition', `${req.query.download !== undefined ? 'attachment' : 'inline'}; filename="${r.danfe_nome_arquivo || `danfe-importado-${r.numero}.pdf`}"`);
+  res.send(r.danfe_pdf);
+}));
+
+app.delete('/api/notas/:id/danfe-externo', rota(async (req, res) => {
+  if (!UUID.test(req.params.id) || !(await repo.removerImportado(req.usuario.id, req.params.id, 'danfe'))) {
+    return res.status(404).json({ erro: 'Nota não encontrada' });
+  }
+  res.status(204).end();
 }));
 
 // ---------------------------------------------------------------- Catálogos (repasse às tabelas oficiais)
@@ -192,6 +294,7 @@ app.get('/api/openapi.json', (req, res) => res.sendFile(path.join(__dirname, 'op
 const publico = path.join(__dirname, '..', 'public');
 app.use(express.static(publico, { index: 'index.html' }));
 app.get(['/notas/:id/espelho'], (req, res) => res.sendFile(path.join(publico, 'espelho.html')));
+app.get(['/notas/:id/comparar'], (req, res) => res.sendFile(path.join(publico, 'comparar.html')));
 
 // ---------------------------------------------------------------- Erros
 
@@ -201,7 +304,9 @@ app.use((err, req, res, next) => {
   if (err instanceof ErroValidacao) return res.status(400).json({ erro: err.message, erros: err.erros });
   if (err instanceof oficiais.ErroOficial) return res.status(err.status === 503 ? 503 : 502).json({ erro: err.message, detalhe: err.corpo });
   if (err instanceof auth.ErroAcesso) return res.status(err.status).json({ erro: err.message, ...err.extra });
+  if (err instanceof importacao.ErroImportacao) return res.status(err.status).json({ erro: err.message });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ erro: 'JSON inválido' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ erro: 'Arquivo grande demais.' });
   console.error(err);
   res.status(500).json({ erro: 'Erro interno' });
 });
@@ -238,10 +343,25 @@ function notaParaEntrada(n) {
   };
 }
 
+/** XML e/ou DANFE importados que vieram junto com a nota em "origem": { xml, danfe }. */
+function lerOrigem(corpo) {
+  const o = corpo?.origem || {};
+  const r = { xml: null, documento: null, danfe: null };
+  if (typeof o.xml === 'string' && o.xml.trim()) {
+    r.xml = o.xml;
+    r.documento = importacao.lerXml(o.xml).documento;
+  }
+  if (o.danfe && typeof o.danfe === 'object') r.danfe = importacao.limparDanfe(o.danfe);
+  return r;
+}
+
 function respostaSemGravar(nota, calc) {
   return {
     tipo: nota.tipo,
     regime: nota.regime,
+    emitente: nota.emitente,
+    destinatario: nota.destinatario,
+    aliquotas: nota.aliquotas,
     situacao: calc.situacao,
     dataFatoGerador: nota.dataFatoGerador,
     uf: nota.uf,
