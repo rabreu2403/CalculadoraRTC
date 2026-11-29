@@ -76,20 +76,25 @@ calculadora simples-nacional calculadora-rtc-simples-nacional "$SN_REF" api-simp
 
 # ---------- DANFSe (Go) ----------
 SAIDA_D="$OFI/danfse"
-if [ -f "$SAIDA_D/VERSAO" ] && [ "$(cat "$SAIDA_D/VERSAO")" = "calculadora-rtc-gerador-danfse@$DANFSE_REF" ]; then
+MARCA_D="calculadora-rtc-gerador-danfse@$DANFSE_REF${DANFSE_ATUALIZAR:+ +$DANFSE_ATUALIZAR}"
+if [ -f "$SAIDA_D/VERSAO" ] && [ "$(cat "$SAIDA_D/VERSAO")" = "$MARCA_D" ]; then
   echo "danfse já compilado"
 else
   echo "Compilando danfse ($DANFSE_REF)..."
   SRC_D="$OFI/src/danfse"
   fonte calculadora-rtc-gerador-danfse "$DANFSE_REF" "$SRC_D"
   ( cd "$SRC_D"
+    if [ -n "${DANFSE_ATUALIZAR:-}" ]; then
+      echo "Atualizando dependências do DANFSe: $DANFSE_ATUALIZAR"
+      go get $DANFSE_ATUALIZAR && go mod tidy
+    fi
     go mod download
     go install github.com/swaggo/swag/cmd/swag@v1.16.6
     "$GOPATH/bin/swag" init -q -g cmd/danfse/main.go -o ./api/swagger
     CGO_ENABLED=0 go build -o danfse-service ./cmd/danfse )
   rm -rf "$SAIDA_D" && mkdir -p "$SAIDA_D"
   cp "$SRC_D/danfse-service" "$SAIDA_D/"
-  echo "calculadora-rtc-gerador-danfse@$DANFSE_REF" > "$SAIDA_D/VERSAO"
+  echo "$MARCA_D" > "$SAIDA_D/VERSAO"
 fi
 
 # ---------- API Node ----------
