@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe os serviços oficiais em segundo plano e a API/web em primeiro plano (porta 3000).
+# Sobe os serviços oficiais em segundo plano e a API/web em primeiro plano (porta 5000, que o Replit publica na 80).
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ"
@@ -31,7 +31,7 @@ pids+=($!)
     > "$RAIZ/.oficiais/danfse.log" 2>&1 &
 pids+=($!)
 
-export PORTA="${PORTA:-3000}"
+export PORTA="${PORTA:-5000}"
 export CALC_REGIME_REGULAR_URL=http://127.0.0.1:8080/api
 export CALC_SIMPLES_NACIONAL_URL=http://127.0.0.1:8082/api
 export DANFSE_URL=http://127.0.0.1:8090

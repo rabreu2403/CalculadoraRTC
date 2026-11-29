@@ -35,7 +35,6 @@ export JAVA_HOME="$FERR/jdk"
 export PATH="$JAVA_HOME/bin:$FERR/maven/bin:$FERR/go/bin:$PATH"
 export GOPATH="$FERR/gopath" GOTOOLCHAIN=local
 export MAVEN_OPTS="-Dmaven.repo.local=$FERR/m2 ${MAVEN_OPTS:-}"
-unset JAVA_TOOL_OPTIONS
 
 # ---------- código-fonte oficial na versão fixada ----------
 fonte() { # repo ref destino

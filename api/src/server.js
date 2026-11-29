@@ -275,8 +275,10 @@ async function nomeMunicipio(uf, codigo) {
 // ---------------------------------------------------------------- Início
 
 if (require.main === module) {
-  repo.migrar()
-    .then(() => app.listen(config.porta, () => console.log(`Simulador NF ouvindo na porta ${config.porta}`)))
+  // No Replit o banco pode ser preparado à parte (npm run db:migrar) com MIGRAR_AO_INICIAR=false.
+  const preparar = process.env.MIGRAR_AO_INICIAR === 'false' ? Promise.resolve() : repo.migrar();
+  preparar
+    .then(() => app.listen(config.porta, '0.0.0.0', () => console.log(`Simulador NF ouvindo na porta ${config.porta}`)))
     .catch((e) => { console.error('Falha ao preparar o banco:', e); process.exit(1); });
 }
 
