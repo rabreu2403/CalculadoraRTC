@@ -9,3 +9,6 @@ api/Dockerfile.sandbox*
 .ferramentas/
 .oficiais/
 .estado/
+
+# cópias guardadas pelo npm run atualizar
+*.antes-atualizar
