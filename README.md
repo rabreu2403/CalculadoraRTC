@@ -201,7 +201,11 @@ rodam tudo numa única máquina, com a API/web na porta 5000 (a que o Preview do
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
    O build e o comando de execução já estão no `.replit`.
 
-Versões oficiais usadas: `replit/versoes.env`. Para atualizar, troque o commit ali e faça um novo deploy.
+**Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar`. Ele baixa a `main`
+(só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou e
+prepara o banco. Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
+
+Versões oficiais usadas: `replit/versoes.env`. Para atualizar, troque o commit ali (por pull request), faça o merge e rode `npm run atualizar`.
 O agente `atualizador/` depende de Docker e não roda no Replit.
 
 ## Licença
