@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de Nota Fiscal</title>
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <strong>Simulador de Nota Fiscal</strong>
+    <span>CBS · IBS · Reforma Tributária — calculadoras oficiais da Receita Federal</span>
+  </div>
+  <nav>
+    <button class="aba ativa" data-aba="simular">Nova nota</button>
+    <button class="aba" data-aba="notas">Notas salvas</button>
+    <button class="aba" data-aba="sistema">Sistema</button>
+  </nav>
+  <div id="saude" class="saude" title="Situação dos serviços"></div>
+</header>
+
+<main>
+  <!-- ======================= NOVA NOTA ======================= -->
+  <section id="aba-simular" class="painel">
+    <form id="form-nota" autocomplete="off">
+      <div class="cartao">
+        <h2>Operação</h2>
+        <div class="grade">
+          <label>Tipo de nota
+            <div class="alternador" id="tipo">
+              <button type="button" data-v="material" class="sel" title="NF-e">Material</button>
+              <button type="button" data-v="servico" title="NFS-e">Serviço</button>
+            </div>
+          </label>
+          <label>Regime do emitente
+            <select name="regime">
+              <option value="regular">Regime regular</option>
+              <option value="simples">Simples Nacional</option>
+            </select>
+          </label>
+          <label>Data do fato gerador
+            <input type="date" name="data" required>
+          </label>
+          <label>UF
+            <select name="uf" required></select>
+          </label>
+          <label class="largo">Município
+            <select name="municipio" required></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="cartao duas">
+        <div>
+          <h2>Emitente</h2>
+          <div class="grade">
+            <label>CNPJ/CPF <input name="emitDoc" placeholder="00.000.000/0000-00"></label>
+            <label class="largo">Razão social <input name="emitNome" placeholder="Empresa Emitente Ltda"></label>
+          </div>
+        </div>
+        <div>
+          <h2>Destinatário / Tomador</h2>
+          <div class="grade">
+            <label>CNPJ/CPF <input name="destDoc"></label>
+            <label class="largo">Nome <input name="destNome"></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="cartao" id="bloco-aliquotas">
+        <h2>Alíquotas <small id="aliq-origem"></small></h2>
+        <div class="grade">
+          <label>CBS (%) <input name="cbs" type="number" step="0.0001" min="0"></label>
+          <label>IBS estadual (%) <input name="ibsUf" type="number" step="0.0001" min="0"></label>
+          <label>IBS municipal (%) <input name="ibsMun" type="number" step="0.0001" min="0"></label>
+        </div>
+      </div>
+
+      <div class="cartao oculto" id="bloco-simples">
+        <h2>Simples Nacional</h2>
+        <div class="grade">
+          <label class="largo">Atividade (cAtivSN) <select name="cAtivSN"></select></label>
+          <label>CRT
+            <select name="crt">
+              <option value="1">1 - Simples Nacional</option>
+              <option value="2">2 - Excesso de sublimite</option>
+              <option value="4">4 - MEI</option>
+            </select>
+          </label>
+          <label>Alíquota efetiva CBS (%) <input name="pCBSSN" type="number" step="0.0001" min="0" placeholder="ex.: 2.75"></label>
+          <label>Alíquota efetiva IBS (%) <input name="pIBSSN" type="number" step="0.0001" min="0" placeholder="ex.: 1.25"></label>
+        </div>
+      </div>
+
+      <div class="cartao">
+        <div class="titulo-linha">
+          <h2>Itens <small id="qtd-itens"></small></h2>
+          <div class="acoes">
+            <button type="button" class="sec" id="exemplo">Carregar exemplo</button>
+            <button type="button" class="sec" id="add-item">+ Adicionar item</button>
+          </div>
+        </div>
+        <div class="tabela-rolagem">
+          <table class="itens">
+            <thead>
+              <tr>
+                <th>#</th><th>Descrição</th><th class="col-cod">NCM</th><th>cClassTrib</th><th class="so-regular">CST</th>
+                <th>Qtd</th><th>Un</th><th>Valor unit.</th><th>Desconto</th><th>Frete/outros</th><th>Base</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="linhas"></tbody>
+          </table>
+        </div>
+        <datalist id="lista-cclasstrib"></datalist>
+      </div>
+
+      <div class="cartao">
+        <label class="largo">Observações <textarea name="observacoes" rows="2"></textarea></label>
+        <div class="botoes">
+          <button type="submit" data-acao="simular" class="sec">Simular sem salvar</button>
+          <button type="submit" data-acao="salvar">Calcular e salvar nota</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="resultado"></div>
+  </section>
+
+  <!-- ======================= NOTAS SALVAS ======================= -->
+  <section id="aba-notas" class="painel oculto">
+    <div class="cartao">
+      <div class="titulo-linha">
+        <h2>Notas salvas</h2>
+        <select id="filtro-tipo"><option value="">Todas</option><option value="material">Material</option><option value="servico">Serviço</option></select>
+      </div>
+      <div class="tabela-rolagem"><table class="lista">
+        <thead><tr><th>Nº</th><th>Tipo</th><th>Regime</th><th>Data</th><th>Emitente</th><th>Itens</th><th>Base</th><th>Tributos</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="lista-notas"></tbody>
+      </table></div>
+      <div id="paginacao" class="paginacao"></div>
+    </div>
+    <div id="detalhe-nota"></div>
+  </section>
+
+  <!-- ======================= SISTEMA ======================= -->
+  <section id="aba-sistema" class="painel oculto">
+    <div class="cartao">
+      <h2>Versões em uso</h2>
+      <div id="versoes"></div>
+    </div>
+    <div class="cartao">
+      <h2>Atualizações automáticas</h2>
+      <p class="ajuda">O agente de atualização verifica os repositórios da Receita Federal, compila a nova versão, testa e só então coloca no ar. Se algo falhar, volta para a versão anterior.</p>
+      <div class="tabela-rolagem"><table class="lista">
+        <thead><tr><th>Quando</th><th>Componente</th><th>Evento</th><th>Detalhe</th></tr></thead>
+        <tbody id="atualizacoes"></tbody>
+      </table></div>
+    </div>
+    <div class="cartao">
+      <h2>API</h2>
+      <p class="ajuda">Tudo o que esta tela faz está disponível na API REST. Especificação OpenAPI: <a href="/api/openapi.json">/api/openapi.json</a>.</p>
+    </div>
+  </section>
+</main>
+
+<template id="tpl-linha">
+  <tr>
+    <td class="num"></td>
+    <td><input name="descricao" required placeholder="Descrição do item"></td>
+    <td><input name="codigo" class="cod" inputmode="numeric" required></td>
+    <td><input name="cClassTrib" class="cct" list="lista-cclasstrib" inputmode="numeric" required maxlength="6"></td>
+    <td class="so-regular"><input name="cst" class="cst" inputmode="numeric" maxlength="3"></td>
+    <td><input name="quantidade" type="number" step="0.0001" min="0.0001" value="1" class="n"></td>
+    <td><input name="unidade" value="UN" class="un" maxlength="6"></td>
+    <td><input name="valorUnitario" type="number" step="0.01" min="0" class="n" required></td>
+    <td><input name="desconto" type="number" step="0.01" min="0" value="0" class="n"></td>
+    <td><input name="outros" type="number" step="0.01" min="0" value="0" class="n"></td>
+    <td class="base"></td>
+    <td><button type="button" class="remover" title="Remover item">✕</button></td>
+  </tr>
+</template>
+
+<script src="/app.js"></script>
+</body>
+</html>

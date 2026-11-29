@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
+<infNFSe Id="NFS3550308355030821234567800019500000000000012703000000000">
+<xLocEmi>São Paulo</xLocEmi>
+<xLocPrestacao>São Paulo</xLocPrestacao>
+<nNFSe>1</nNFSe>
+<cLocIncid>3550308</cLocIncid>
+<xLocIncid>São Paulo</xLocIncid>
+<xTribNac>Simulação - Reforma Tributária (CBS/IBS)</xTribNac>
+<verAplic>simulador-nf 1.0</verAplic>
+<ambGer>2</ambGer>
+<tpEmis>1</tpEmis>
+<procEmi>1</procEmi>
+<cStat>100</cStat>
+<dhProc>2026-11-27T11:03:56-03:00</dhProc>
+<nDFSe>1</nDFSe>
+<emit>
+<CNPJ>12345678000195</CNPJ>
+<xNome>Tech Serviços Ltda</xNome>
+<enderNac>
+<xLgr>Não informado</xLgr>
+<nro>S/N</nro>
+<xBairro>Não informado</xBairro>
+<cMun>3550308</cMun>
+<xMun>São Paulo</xMun>
+<UF>SP</UF>
+<CEP>00000000</CEP>
+</enderNac>
+</emit>
+<valores>
+<vBC>2680.00</vBC>
+<vLiq>2680.00</vLiq>
+</valores>
+<IBSCBS>
+<cLocalidadeIncid>3550308</cLocalidadeIncid>
+<xLocalidadeIncid>São Paulo</xLocalidadeIncid>
+<uf>SP</uf>
+<valores>
+<vBC>2680.00</vBC>
+<uf><pIBSUF>0.05</pIBSUF></uf>
+<mun><pIBSMun>0.05</pIBSMun></mun>
+<fed><pCBS>8.80</pCBS></fed>
+</valores>
+<totCIBS>
+<vTotNF>2680.00</vTotNF>
+<gIBS>
+<vIBSTot>1.98</vIBSTot>
+<gIBSUFTot><vIBSUF>0.99</vIBSUF></gIBSUFTot>
+<gIBSMunTot><vIBSMun>0.99</vIBSMun></gIBSMunTot>
+</gIBS>
+<gCBS><vCBS>173.54</vCBS></gCBS>
+</totCIBS>
+</IBSCBS>
+<DPS versao="1.01">
+<infDPS Id="DPS355030821234567800019500900000000000000001">
+<tpAmb>2</tpAmb>
+<dhEmi>2027-03-10T12:00:00-03:00</dhEmi>
+<verAplic>simulador-nf 1.0</verAplic>
+<serie>900</serie>
+<nDPS>1</nDPS>
+<dCompet>2027-03-10</dCompet>
+<tpEmit>1</tpEmit>
+<cLocEmi>3550308</cLocEmi>
+<prest>
+<CNPJ>12345678000195</CNPJ>
+<regTrib>
+<opSimpNac>1</opSimpNac>
+<regEspTrib>0</regEspTrib>
+</regTrib>
+</prest>
+<toma>
+<CNPJ>98765432000198</CNPJ>
+<xNome>Cliente SA</xNome>
+</toma>
+<serv>
+<locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest>
+<cServ>
+<cTribNac>000000</cTribNac>
+<xDescServ>Serviços conforme 3 itens discriminados abaixo</xDescServ>
+<cNBS>115013000</cNBS>
+</cServ>
+<infoCompl>
+<xInfComp>Documento gerado por simulador, sem validade fiscal.</xInfComp>
+<gItemPed><xItemPed>1) Suporte em TI | NBS 115013000 | cClassTrib 000001 | 10 x 150.00 = 1500.00 | CBS 132.00 IBS 1.50</xItemPed></gItemPed><gItemPed><xItemPed>2) Curso de capacitação | NBS 122011200 | cClassTrib 200028 | 1 x 1200.00 = 1100.00 | CBS 38.72 IBS 0.44</xItemPed></gItemPed><gItemPed><xItemPed>3) Item com erro | NBS 115013000 | cClassTrib 200035 | 1 x 80.00 = 80.00 | CBS 2.82 IBS 0.04</xItemPed></gItemPed>
+</infoCompl>
+</serv>
+<valores>
+<vServPrest><vServ>2780.00</vServ></vServPrest>
+<vDescCondIncond><vDescIncond>100.00</vDescIncond></vDescCondIncond>
+<trib>
+<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun>
+<totTrib><vTotTrib><vTotTribFed>173.54</vTotTribFed><vTotTribEst>0.99</vTotTribEst><vTotTribMun>0.99</vTotTribMun></vTotTrib></totTrib>
+</trib>
+</valores>
+<IBSCBS>
+<finNFSe>0</finNFSe>
+<valores><trib><gIBSCBS>
+<CST>000</CST>
+<cClassTrib>000001</cClassTrib>
+</gIBSCBS></trib></valores>
+</IBSCBS>
+</infDPS>
+</DPS>
+</infNFSe>
+</NFSe>

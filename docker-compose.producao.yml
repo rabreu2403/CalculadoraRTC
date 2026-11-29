@@ -1,0 +1,24 @@
+# Complemento para servidor (VPS): HTTPS automático + login.
+# O instalador (producao/instalar.sh) liga este arquivo pelo COMPOSE_FILE do .env.
+services:
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+      USUARIO_WEB: ${USUARIO_WEB:?defina USUARIO_WEB no .env}
+      SENHA_WEB_HASH: ${SENHA_WEB_HASH:?defina SENHA_WEB_HASH no .env}
+    volumes:
+      - ./producao/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_dados:
+  caddy_config:

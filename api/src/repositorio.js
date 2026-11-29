@@ -1,0 +1,161 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { Pool } = require('pg');
+const config = require('./config');
+
+const pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
+
+async function migrar() {
+  const dir = path.join(__dirname, '..', 'db');
+  const arquivos = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  for (let tentativa = 1; ; tentativa += 1) {
+    try {
+      for (const f of arquivos) await pool.query(fs.readFileSync(path.join(dir, f), 'utf8'));
+      return;
+    } catch (e) {
+      if (tentativa >= 30) throw e;
+      console.log(`Banco ainda não disponível (${e.code || e.message}); nova tentativa em 2s...`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}
+
+async function salvar(id, nota, calculo, existente = false) {
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    const parametros = { aliquotas: nota.aliquotas, simples: nota.simples, avisos: calculo.avisos };
+    const valores = [id, nota.tipo, nota.regime, nota.dataFatoGerador, nota.uf, nota.municipio,
+      nota.emitente, nota.destinatario, parametros, calculo.situacao, calculo.totais.baseCalculo || 0,
+      calculo.totais.tributos || 0, calculo.totais, calculo.requisicao, calculo.resposta, calculo.versoes,
+      nota.observacoes];
+    if (existente) {
+      await cliente.query(
+        `UPDATE nota SET tipo=$2, regime=$3, data_fato_gerador=$4, uf=$5, municipio=$6, emitente=$7,
+           destinatario=$8, parametros=$9, situacao=$10, total_itens=$11, total_tributos=$12, totais=$13,
+           requisicao_calculo=$14, resposta_calculo=$15, versoes=$16, observacoes=$17, atualizada_em=now()
+         WHERE id=$1`, valores);
+      await cliente.query('DELETE FROM nota_item WHERE nota_id=$1', [id]);
+    } else {
+      await cliente.query(
+        `INSERT INTO nota (id, tipo, regime, data_fato_gerador, uf, municipio, emitente, destinatario,
+           parametros, situacao, total_itens, total_tributos, totais, requisicao_calculo, resposta_calculo,
+           versoes, observacoes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, valores);
+    }
+    for (const it of calculo.itens) {
+      await cliente.query(
+        `INSERT INTO nota_item (nota_id, numero, descricao, ncm, nbs, cst, cclasstrib, quantidade, unidade,
+           valor_unitario, desconto, outros, valor_is, base_calculo, estado, v_cbs, v_ibs_uf, v_ibs_mun, v_ibs,
+           v_is, total_tributos, tributos, erros)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+        [id, it.numero, it.descricao, it.ncm, it.nbs, it.cst, it.cClassTrib, it.quantidade, it.unidade,
+          it.valorUnitario, it.desconto, it.outros, it.valorImpostoSeletivo, it.baseCalculo, it.estado,
+          it.v_cbs, it.v_ibs_uf, it.v_ibs_mun, it.v_ibs, it.v_is, it.total_tributos,
+          it.tributos ? JSON.stringify(it.tributos) : null, it.erros ? JSON.stringify(it.erros) : null]);
+    }
+    await cliente.query('COMMIT');
+  } catch (e) {
+    await cliente.query('ROLLBACK');
+    throw e;
+  } finally {
+    cliente.release();
+  }
+  return buscar(id);
+}
+
+const n = (v) => (v === null || v === undefined ? null : Number(v));
+
+function paraApi(linha, itens) {
+  const nota = {
+    id: linha.id,
+    numero: Number(linha.numero),
+    tipo: linha.tipo,
+    regime: linha.regime,
+    situacao: linha.situacao,
+    dataFatoGerador: linha.data_fato_gerador,
+    uf: linha.uf,
+    municipio: linha.municipio,
+    emitente: linha.emitente,
+    destinatario: linha.destinatario,
+    aliquotas: linha.parametros?.aliquotas,
+    simples: linha.regime === 'simples' ? linha.parametros?.simples : undefined,
+    avisos: linha.parametros?.avisos || [],
+    observacoes: linha.observacoes,
+    totais: linha.totais,
+    versoes: linha.versoes,
+    criadaEm: linha.criada_em,
+    atualizadaEm: linha.atualizada_em,
+  };
+  if (itens) {
+    nota.itens = itens.map((i) => ({
+      numero: i.numero,
+      descricao: i.descricao,
+      ncm: i.ncm,
+      nbs: i.nbs,
+      cst: i.cst,
+      cClassTrib: i.cclasstrib,
+      quantidade: n(i.quantidade),
+      unidade: i.unidade,
+      valorUnitario: n(i.valor_unitario),
+      desconto: n(i.desconto),
+      outros: n(i.outros),
+      valorImpostoSeletivo: n(i.valor_is),
+      baseCalculo: n(i.base_calculo),
+      estado: i.estado,
+      tributos: {
+        cbs: n(i.v_cbs), ibsUf: n(i.v_ibs_uf), ibsMun: n(i.v_ibs_mun), ibs: n(i.v_ibs), impostoSeletivo: n(i.v_is),
+        total: n(i.total_tributos),
+      },
+      grupoOficial: i.tributos,
+      erros: i.erros,
+    }));
+  }
+  return nota;
+}
+
+async function buscar(id, { comCalculo = false } = {}) {
+  const { rows } = await pool.query('SELECT * FROM nota WHERE id=$1', [id]);
+  if (!rows.length) return null;
+  const itens = await pool.query('SELECT * FROM nota_item WHERE nota_id=$1 ORDER BY numero', [id]);
+  const nota = paraApi(rows[0], itens.rows);
+  if (comCalculo) {
+    nota.requisicaoCalculo = rows[0].requisicao_calculo;
+    nota.respostaCalculo = rows[0].resposta_calculo;
+  }
+  return nota;
+}
+
+async function listar({ limite = 50, pagina = 1, tipo } = {}) {
+  const lim = Math.min(Math.max(Number(limite) || 50, 1), 200);
+  const desloc = (Math.max(Number(pagina) || 1, 1) - 1) * lim;
+  const filtros = [];
+  const params = [];
+  if (tipo) { params.push(tipo); filtros.push(`tipo=$${params.length}`); }
+  const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const total = await pool.query(`SELECT count(*)::int AS c FROM nota ${where}`, params);
+  params.push(lim, desloc);
+  const { rows } = await pool.query(
+    `SELECT n.*, (SELECT count(*)::int FROM nota_item i WHERE i.nota_id=n.id) AS qtd_itens
+       FROM nota n ${where} ORDER BY numero DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  return {
+    total: total.rows[0].c,
+    pagina: Math.max(Number(pagina) || 1, 1),
+    limite: lim,
+    notas: rows.map((r) => ({ ...paraApi(r), quantidadeItens: r.qtd_itens })),
+  };
+}
+
+async function remover(id) {
+  const r = await pool.query('DELETE FROM nota WHERE id=$1', [id]);
+  return r.rowCount > 0;
+}
+
+async function saude() {
+  await pool.query('SELECT 1');
+  return true;
+}
+
+module.exports = { pool, migrar, salvar, buscar, listar, remover, saude };

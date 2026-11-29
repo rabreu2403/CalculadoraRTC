@@ -1,0 +1,28 @@
+# Gerador oficial de DANFSe (PDF da NFS-e) da Receita Federal, construído a partir
+# do código-fonte público numa versão (commit) fixada. Segue o Dockerfile do projeto.
+FROM alpine/git:v2.49.1 AS src
+COPY certs/ /tmp/certs/
+RUN for c in /tmp/certs/*.crt; do [ -f "$c" ] && cat "$c" >> /etc/ssl/certs/ca-certificates.crt; done; true
+ARG REF=main
+RUN git clone https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse.git /app \
+ && git -C /app checkout ${REF} \
+ && echo "calculadora-rtc-gerador-danfse@$(git -C /app rev-parse HEAD)" > /app/VERSAO
+
+FROM golang:1.27.1 AS build
+COPY certs/ /tmp/certs/
+RUN for c in /tmp/certs/*.crt; do [ -f "$c" ] && cat "$c" >> /etc/ssl/certs/ca-certificates.crt; done; true
+WORKDIR /app
+COPY --from=src /app /app
+RUN go mod download \
+ && go install github.com/swaggo/swag/cmd/swag@v1.16.6 \
+ && /go/bin/swag init -g cmd/danfse/main.go -o ./api/swagger \
+ && CGO_ENABLED=0 GOOS=linux go build -o danfse-service ./cmd/danfse
+
+FROM alpine:3.22
+COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
+ENV TZ=America/Sao_Paulo
+WORKDIR /app
+COPY --from=build /app/danfse-service .
+COPY --from=src /app/VERSAO VERSAO
+EXPOSE 8080
+ENTRYPOINT ["./danfse-service"]

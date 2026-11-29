@@ -1,0 +1,102 @@
+# Simulador de nota fiscal (NF-e de material e NFS-e de serviço) com as
+# calculadoras oficiais da Reforma Tributária (CBS/IBS) da Receita Federal.
+#
+#   docker compose up -d --build      →  http://localhost:3000
+name: simulador-nf
+
+x-java: &java
+  restart: unless-stopped
+  environment:
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
+  mem_limit: 1g
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: simulador
+      POSTGRES_USER: simulador
+      POSTGRES_PASSWORD: ${POSTGRES_SENHA:-simulador}
+    volumes:
+      - pgdados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simulador -d simulador"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # --- Serviços oficiais da Receita Federal, compilados do código-fonte público ---
+  calc-regime-regular:
+    <<: *java
+    build:
+      context: ./oficiais
+      dockerfile: Dockerfile.calculadora
+      args:
+        REPO: calculadora-rtc-regime-regular
+        REF: ${RR_REF}
+        FLYWAY_REF: ${RR_REF}
+        JAR: api-regime-geral
+    image: simulador-nf/calc-regime-regular:${RR_REF}
+
+  calc-simples-nacional:
+    <<: *java
+    build:
+      context: ./oficiais
+      dockerfile: Dockerfile.calculadora
+      args:
+        REPO: calculadora-rtc-simples-nacional
+        REF: ${SN_REF}
+        FLYWAY_REF: ${RR_REF}      # o banco do Simples é gerado com os scripts do regime regular
+        JAR: api-simples-nacional
+    image: simulador-nf/calc-simples-nacional:${SN_REF}-db-${RR_REF}
+
+  danfse:
+    restart: unless-stopped
+    build:
+      context: ./oficiais
+      dockerfile: Dockerfile.danfse
+      args:
+        REF: ${DANFSE_REF}
+    image: simulador-nf/danfse:${DANFSE_REF}
+    mem_limit: 256m
+
+  # --- Simulador: API REST + interface web ---
+  api:
+    build: ./api
+    image: simulador-nf/api:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://simulador:${POSTGRES_SENHA:-simulador}@postgres:5432/simulador
+      CALC_REGIME_REGULAR_URL: http://calc-regime-regular:8080/api
+      CALC_SIMPLES_NACIONAL_URL: http://calc-simples-nacional:8082/api
+      DANFSE_URL: http://danfse:8080
+      LOG_ATUALIZACOES: /estado/atualizacoes.jsonl
+      VERSOES_ARQUIVO: /estado/versoes.json
+    ports:
+      - "${PORTA_WEB:-3000}:3000"
+    volumes:
+      - estado:/estado:ro
+
+  # --- Agente que acompanha novas versões e implanta sozinho ---
+  atualizador:
+    build: ./atualizador
+    image: simulador-nf/atualizador:local
+    restart: unless-stopped
+    environment:
+      INTERVALO_HORAS: ${INTERVALO_HORAS:-6}
+      AUTO_IMPLANTAR: ${AUTO_IMPLANTAR:-true}
+      PROJETO_DIR: /projeto
+      API_URL: http://api:3000
+      REDE: simulador-nf_default
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/projeto
+      - estado:/estado
+
+volumes:
+  pgdados:
+  estado:

@@ -1,0 +1,17 @@
+{
+  "name": "simulador-nf-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API e interface web para simular notas fiscais (NF-e de material e NFS-e de serviço) com as calculadoras oficiais da Reforma Tributária",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "express": "4.21.2",
+    "pg": "8.13.1"
+  }
+}

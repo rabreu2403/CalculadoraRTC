@@ -1,0 +1,11 @@
+oficiais/certs/*.crt
+atualizador/certs/*.crt
+node_modules/
+.env
+docker-compose.override.yml
+api/Dockerfile.sandbox*
+
+# Replit (gerados por replit/construir.sh)
+.ferramentas/
+.oficiais/
+.estado/

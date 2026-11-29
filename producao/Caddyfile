@@ -1,0 +1,19 @@
+# Proxy com HTTPS automático (Let's Encrypt) e login na frente do simulador.
+# Os valores vêm do .env (DOMINIO, USUARIO_WEB, SENHA_WEB_HASH).
+{$DOMINIO} {
+	encode zstd gzip
+
+	basic_auth {
+		{$USUARIO_WEB} {$SENHA_WEB_HASH}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	reverse_proxy api:3000
+}

@@ -1,0 +1,697 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Simulador de Nota Fiscal — CBS/IBS",
+  "version": "1.0.0",
+  "description": "Simula NF-e (material) e NFS-e (serviço) com N itens usando as calculadoras oficiais da Receita Federal (calculadora-rtc-regime-regular, calculadora-rtc-simples-nacional e calculadora-rtc-gerador-danfse). Sem validade fiscal."
+ },
+ "paths": {
+  "/api/simular": {
+   "post": {
+    "summary": "Calcula os tributos sem gravar",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Nota"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Nota calculada",
+      "content": {
+       "application/json": {}
+      }
+     },
+     "400": {
+      "description": "Dados inválidos",
+      "content": {
+       "application/json": {}
+      }
+     },
+     "503": {
+      "description": "Calculadora indisponível",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/notas": {
+   "post": {
+    "summary": "Calcula e grava uma nota",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Nota"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Nota gravada",
+      "content": {
+       "application/json": {}
+      }
+     },
+     "400": {
+      "description": "Dados inválidos",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "Lista notas",
+    "parameters": [
+     {
+      "name": "pagina",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "limite",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "tipo",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "material",
+        "servico"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista paginada",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/notas/{id}": {
+   "get": {
+    "summary": "Consulta uma nota (detalhe=completo traz a requisição e a resposta oficiais)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "detalhe",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "completo"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Nota",
+      "content": {
+       "application/json": {}
+      }
+     },
+     "404": {
+      "description": "Não encontrada",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Substitui os dados e recalcula",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Nota"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Nota recalculada",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Exclui",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Excluída"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/recalcular": {
+   "post": {
+    "summary": "Recalcula com os mesmos dados (ex.: depois de uma atualização das calculadoras)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Nota recalculada",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/xml": {
+   "get": {
+    "summary": "XML: NFS-e completa (serviço) ou grupos IBSCBS da NF-e gerados pela calculadora oficial (material, regime regular)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "XML",
+      "content": {
+       "application/xml": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/danfse": {
+   "get": {
+    "summary": "PDF do DANFSe gerado pelo serviço oficial (só nota de serviço)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/ufs": {
+   "get": {
+    "summary": "UFs",
+    "responses": {
+     "200": {
+      "description": "Lista",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/municipios": {
+   "get": {
+    "summary": "Municípios de uma UF",
+    "parameters": [
+     {
+      "name": "siglaUf",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/cst": {
+   "get": {
+    "summary": "CST e cClassTrib vigentes",
+    "parameters": [
+     {
+      "name": "siglaDfe",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "NFe",
+        "NFSe"
+       ]
+      }
+     },
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Lista",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/classificacoes/{cClassTrib}": {
+   "get": {
+    "summary": "Detalhe de uma classificação tributária",
+    "parameters": [
+     {
+      "name": "cClassTrib",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Detalhe",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/ncm/{ncm}": {
+   "get": {
+    "summary": "Consulta NCM",
+    "parameters": [
+     {
+      "name": "ncm",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "NCM",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/nbs/{nbs}": {
+   "get": {
+    "summary": "Consulta NBS",
+    "parameters": [
+     {
+      "name": "nbs",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "NBS",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/aliquotas": {
+   "get": {
+    "summary": "Alíquotas de referência oficiais para a data (null quando ainda não publicadas)",
+    "parameters": [
+     {
+      "name": "data",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "codigoUf",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "codigoMunicipio",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Alíquotas",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogos/atividades-simples": {
+   "get": {
+    "summary": "Atividades do Simples Nacional (cAtivSN)",
+    "responses": {
+     "200": {
+      "description": "Lista",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/saude": {
+   "get": {
+    "summary": "Situação do banco e dos serviços oficiais",
+    "responses": {
+     "200": {
+      "description": "Tudo no ar",
+      "content": {
+       "application/json": {}
+      }
+     },
+     "503": {
+      "description": "Algum serviço fora",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/versoes": {
+   "get": {
+    "summary": "Versões em uso das calculadoras e dos repositórios",
+    "responses": {
+     "200": {
+      "description": "Versões",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/atualizacoes": {
+   "get": {
+    "summary": "Histórico do agente de atualização automática",
+    "responses": {
+     "200": {
+      "description": "Eventos",
+      "content": {
+       "application/json": {}
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Nota": {
+    "type": "object",
+    "required": [
+     "tipo",
+     "dataFatoGerador",
+     "uf",
+     "municipio",
+     "itens"
+    ],
+    "properties": {
+     "tipo": {
+      "type": "string",
+      "enum": [
+       "material",
+       "servico"
+      ]
+     },
+     "regime": {
+      "type": "string",
+      "enum": [
+       "regular",
+       "simples"
+      ],
+      "default": "regular"
+     },
+     "dataFatoGerador": {
+      "type": "string",
+      "example": "2027-03-10",
+      "description": "AAAA-MM-DD ou ISO 8601"
+     },
+     "uf": {
+      "type": "string",
+      "example": "SP"
+     },
+     "municipio": {
+      "type": "integer",
+      "description": "Código IBGE",
+      "example": 3550308
+     },
+     "emitente": {
+      "type": "object",
+      "properties": {
+       "cnpj": {
+        "type": "string"
+       },
+       "cpf": {
+        "type": "string"
+       },
+       "nome": {
+        "type": "string"
+       }
+      }
+     },
+     "destinatario": {
+      "type": "object",
+      "properties": {
+       "cpfCnpj": {
+        "type": "string"
+       },
+       "nome": {
+        "type": "string"
+       }
+      }
+     },
+     "aliquotas": {
+      "type": "object",
+      "description": "Regime regular. Obrigatórias a partir de 2027; ignoradas em 2026 (a calculadora aplica as oficiais).",
+      "properties": {
+       "cbs": {
+        "type": "number",
+        "example": 8.8
+       },
+       "ibsUf": {
+        "type": "number",
+        "example": 0.05
+       },
+       "ibsMun": {
+        "type": "number",
+        "example": 0.05
+       }
+      }
+     },
+     "simples": {
+      "type": "object",
+      "properties": {
+       "crt": {
+        "type": "string",
+        "default": "1"
+       },
+       "cAtivSN": {
+        "type": "string",
+        "example": "14"
+       },
+       "pCBSSN": {
+        "type": "number",
+        "example": 2.75
+       },
+       "pIBSSN": {
+        "type": "number",
+        "example": 1.25
+       }
+      }
+     },
+     "observacoes": {
+      "type": "string"
+     },
+     "itens": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 990,
+      "items": {
+       "$ref": "#/components/schemas/Item"
+      }
+     }
+    }
+   },
+   "Item": {
+    "type": "object",
+    "required": [
+     "descricao",
+     "cClassTrib",
+     "valorUnitario"
+    ],
+    "properties": {
+     "descricao": {
+      "type": "string",
+      "example": "Notebook 14\""
+     },
+     "ncm": {
+      "type": "string",
+      "description": "8 dígitos. Obrigatório em nota de material.",
+      "example": "84713012"
+     },
+     "nbs": {
+      "type": "string",
+      "description": "9 dígitos. Obrigatório em nota de serviço.",
+      "example": "115013000"
+     },
+     "cst": {
+      "type": "string",
+      "description": "3 dígitos (regime regular). Se omitido, usa os 3 primeiros do cClassTrib.",
+      "example": "000"
+     },
+     "cClassTrib": {
+      "type": "string",
+      "example": "000001"
+     },
+     "quantidade": {
+      "type": "number",
+      "default": 1
+     },
+     "unidade": {
+      "type": "string",
+      "default": "UN"
+     },
+     "valorUnitario": {
+      "type": "number",
+      "example": 3500
+     },
+     "desconto": {
+      "type": "number",
+      "default": 0
+     },
+     "outros": {
+      "type": "number",
+      "description": "Frete + seguro + outras despesas",
+      "default": 0
+     },
+     "valorImpostoSeletivo": {
+      "type": "number",
+      "description": "Somente Simples Nacional: IS já calculado",
+      "default": 0
+     },
+     "cAtivSN": {
+      "type": "string",
+      "description": "Somente Simples: atividade do item (senão usa a da nota)"
+     }
+    }
+   }
+  }
+ }
+}

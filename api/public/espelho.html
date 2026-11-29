@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espelho da Nota</title>
+  <style>
+    :root { --borda: #222; --suave: #555; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9ecef; font: 11px/1.35 Arial, Helvetica, sans-serif; color: #111; }
+    .folha { background: #fff; width: 210mm; min-height: 297mm; margin: 12px auto; padding: 10mm; }
+    .barra { text-align: center; margin: 10px; }
+    .barra button { font: 13px system-ui; padding: 8px 16px; cursor: pointer; }
+    .marca { text-align: center; color: #b3261e; font-weight: bold; font-size: 13px; border: 2px solid #b3261e; padding: 4px; margin-bottom: 6px; }
+    .caixa { border: 1px solid var(--borda); margin-top: -1px; padding: 4px 6px; }
+    .linha { display: flex; }
+    .linha > .caixa { flex: 1; margin-left: -1px; }
+    .linha > .caixa:first-child { margin-left: 0; }
+    .rot { font-size: 8px; text-transform: uppercase; color: var(--suave); display: block; }
+    .val { font-size: 11px; font-weight: bold; min-height: 13px; }
+    h1 { font-size: 16px; margin: 0; }
+    h3 { font-size: 9px; text-transform: uppercase; margin: 8px 0 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid var(--borda); padding: 2px 3px; font-size: 9px; vertical-align: top; }
+    th { background: #f1f1f1; font-size: 8px; text-transform: uppercase; }
+    td.v { text-align: right; white-space: nowrap; }
+    .erro { color: #b3261e; }
+    @media print { body { background: #fff; } .folha { margin: 0; width: auto; min-height: 0; padding: 0; } .barra { display: none; } @page { size: A4; margin: 8mm; } }
+  </style>
+</head>
+<body>
+<div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
+<div class="folha" id="folha">Carregando…</div>
+<script>
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const doc = (d) => { const s = String(d || '').replace(/\D/g, ''); if (s.length === 14) return s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'); if (s.length === 11) return s.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'); return s || '—'; };
+  const caixa = (rot, val) => `<div class="caixa"><span class="rot">${rot}</span><div class="val">${val}</div></div>`;
+  const id = location.pathname.split('/')[2];
+  fetch(`/api/notas/${id}`).then((r) => r.json()).then((n) => {
+    if (!n.id) { document.getElementById('folha').textContent = 'Nota não encontrada.'; return; }
+    const t = n.totais || {};
+    const servico = n.tipo === 'servico';
+    const simples = n.regime === 'simples';
+    document.title = `Espelho ${servico ? 'NFS-e' : 'NF-e'} nº ${n.numero}`;
+    const itens = n.itens.map((i) => `<tr>
+      <td>${i.numero}</td><td>${esc(servico ? i.nbs : i.ncm)}</td><td>${esc(i.descricao)}${(i.erros || []).map((e) => `<div class="erro">${esc(e.code || '')} ${esc(e.detail || e.title || '')}</div>`).join('')}</td>
+      <td>${esc(i.cst || '')}</td><td>${esc(i.cClassTrib)}</td><td>${esc(i.unidade || '')}</td>
+      <td class="v">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="v">${brl(i.valorUnitario)}</td>
+      <td class="v">${brl(i.desconto)}</td><td class="v">${brl(i.baseCalculo)}</td>
+      <td class="v">${brl(i.tributos.cbs)}</td><td class="v">${brl(i.tributos.ibs)}</td><td class="v">${brl(i.tributos.total)}</td></tr>`).join('');
+    document.getElementById('folha').innerHTML = `
+      <div class="marca">SIMULAÇÃO — DOCUMENTO SEM VALOR FISCAL</div>
+      <div class="linha">
+        <div class="caixa" style="flex:2"><h1>${esc(n.emitente?.nome || 'Emitente não informado')}</h1>
+          <span class="rot">CNPJ/CPF</span> ${doc(n.emitente?.cnpj || n.emitente?.cpf)}</div>
+        <div class="caixa" style="text-align:center"><b style="font-size:14px">${servico ? 'ESPELHO NFS-e' : 'ESPELHO DANFE'}</b><br>
+          ${servico ? 'Nota de serviço' : 'Nota de material'}<br>Nº <b>${n.numero}</b></div>
+      </div>
+      <div class="linha">
+        ${caixa('Data do fato gerador', new Date(n.dataFatoGerador).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}
+        ${caixa('UF / Município (IBGE)', `${esc(n.uf)} / ${esc(n.municipio)}`)}
+        ${caixa('Regime', simples ? 'Simples Nacional' : 'Regime regular')}
+        ${caixa('Situação do cálculo', esc(n.situacao))}
+      </div>
+      <h3>${servico ? 'Tomador' : 'Destinatário'}</h3>
+      <div class="linha">${caixa('Nome', esc(n.destinatario?.nome || '—'))}${caixa('CNPJ/CPF', doc(n.destinatario?.cpfCnpj))}</div>
+      <h3>Cálculo dos tributos (CBS / IBS)</h3>
+      <div class="linha">
+        ${caixa('Base de cálculo', brl(t.baseCalculo))}
+        ${caixa('CBS', brl(t.cbs))}
+        ${simples ? caixa('IBS', brl(t.ibs)) : caixa('IBS estadual', brl(t.ibsUf)) + caixa('IBS municipal', brl(t.ibsMun))}
+        ${t.impostoSeletivo ? caixa('Imposto Seletivo', brl(t.impostoSeletivo)) : ''}
+        ${caixa('Total de tributos', brl(t.tributos))}
+        ${caixa('Valor total da nota', brl(t.valorNota))}
+      </div>
+      ${!simples && n.aliquotas?.cbs != null ? `<div class="linha">${caixa('Alíquota CBS', `${n.aliquotas.cbs}%`)}${caixa('Alíquota IBS UF', `${n.aliquotas.ibsUf}%`)}${caixa('Alíquota IBS Mun', `${n.aliquotas.ibsMun}%`)}${caixa('Carga efetiva', `${t.cargaEfetiva}%`)}</div>` : ''}
+      <h3>${servico ? 'Serviços' : 'Produtos'}</h3>
+      <table><thead><tr><th>#</th><th>${servico ? 'NBS' : 'NCM'}</th><th>Descrição</th><th>CST</th><th>cClassTrib</th><th>Un</th><th>Qtd</th><th>V. unit.</th><th>Desc.</th><th>Base</th><th>CBS</th><th>IBS</th><th>Tributos</th></tr></thead>
+      <tbody>${itens}</tbody></table>
+      <h3>Informações complementares</h3>
+      <div class="caixa">${esc(n.observacoes || '')}
+        ${(n.avisos || []).map((a) => `<div>${esc(a)}</div>`).join('')}
+        <div>Calculado por ${esc(n.versoes?.calculadora || '')} ${esc(n.versoes?.versaoApp || '')} (base ${esc(n.versoes?.versaoDb || '')}). Identificador: ${esc(n.id)}</div></div>`;
+  });
+</script>
+</body>
+</html>

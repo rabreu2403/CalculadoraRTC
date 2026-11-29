@@ -1,0 +1,19 @@
+# Configuração do Replit: roda o simulador (API + web) e as calculadoras oficiais sem Docker.
+modules = ["nodejs-22", "postgresql-16", "bash"]
+run = "bash replit/iniciar.sh"
+
+[nix]
+channel = "stable-25_05"
+packages = ["git", "curl", "gnutar", "gzip"]
+
+[env]
+PORTA = "3000"
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+[deployment]
+deploymentTarget = "vm"
+build = ["bash", "replit/construir.sh"]
+run = ["bash", "replit/iniciar.sh"]

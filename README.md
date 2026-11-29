@@ -1,0 +1,190 @@
+# Simulador de Nota Fiscal — CBS/IBS (Reforma Tributária)
+
+Simula notas fiscais de **material (NF-e)** e de **serviço (NFS-e)** com quantos itens você quiser,
+calculando CBS, IBS (estadual e municipal) e Imposto Seletivo com as **calculadoras oficiais da
+Receita Federal**. Tudo fica gravado em banco de dados e pode ser usado pela **interface web** ou
+pela **API REST**.
+
+> É um simulador. Nenhum documento gerado aqui tem validade fiscal.
+
+## O que vem da Receita Federal
+
+| Repositório oficial | Para que serve aqui |
+|---|---|
+| [calculadora-rtc-regime-regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular) | Cálculo de CBS/IBS/IS no regime regular, tabelas oficiais (NCM, NBS, CST, cClassTrib, alíquotas, municípios) e XML dos grupos IBSCBS da NF-e |
+| [calculadora-rtc-simples-nacional](https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional) | Cálculo de CBS/IBS para empresas do Simples Nacional |
+| [calculadora-rtc-gerador-danfse](https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse) | PDF do DANFSe (documento auxiliar da NFS-e) |
+
+Os três são compilados **a partir do código-fonte público**, na versão (commit) indicada no `.env`.
+Nenhum código deles foi alterado.
+
+## Como funciona
+
+```
+ Navegador ──┐
+             ├──►  api (Node.js) ──► Postgres  (notas e itens simulados)
+ Sistemas ───┘          │
+   (REST)               ├──► calc-regime-regular   (Java, oficial, SQLite oficial embutido)
+                        ├──► calc-simples-nacional (Java, oficial, SQLite oficial embutido)
+                        └──► danfse                (Go, oficial)
+
+ atualizador ──► GitHub da Receita: versão nova? compila → testa isolada → implanta → confere → (ou reverte)
+```
+
+* **Postgres** guarda as notas, os itens, os valores calculados e, para auditoria, exatamente o que
+  foi enviado à calculadora oficial e o que ela respondeu (com a versão da calculadora e da base).
+* As **tabelas oficiais** continuam no SQLite que cada calculadora gera com os scripts da própria
+  Receita, então ficam sempre iguais às da versão oficial em uso.
+
+## Como rodar (na sua máquina)
+
+Pré-requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS ou Linux), com pelo menos **4 GB de memória** liberados para o Docker.
+
+```bash
+cp .env.exemplo .env        # no Windows: copy .env.exemplo .env
+docker compose up -d --build
+```
+
+A primeira vez demora alguns minutos (compila as calculadoras e gera o banco oficial). Depois:
+
+* Interface web: **http://localhost:3000**
+* API: **http://localhost:3000/api** (especificação em `/api/openapi.json`)
+* Situação dos serviços: http://localhost:3000/api/saude
+
+Para parar: `docker compose down` (as notas continuam salvas no volume `pgdados`).
+
+## Usando a interface web
+
+1. Escolha **Material** ou **Serviço**, o regime (regular ou Simples), a data, a UF e o município.
+2. Adicione os itens (ou clique em **Carregar exemplo**). Para material informe o **NCM**; para serviço, o **NBS**.
+   O campo **cClassTrib** sugere as classificações vigentes; o CST é preenchido a partir dele.
+3. **Simular sem salvar** mostra o cálculo; **Calcular e salvar nota** grava no banco.
+4. Em **Notas salvas** você reabre, recalcula, exclui, imprime o espelho e baixa o **DANFSe oficial (PDF)** das notas de serviço.
+5. Em **Sistema** você vê as versões em uso e o histórico do agente de atualização.
+
+### Sobre as alíquotas
+
+* **2026**: a calculadora aplica as alíquotas oficiais de teste (CBS 0,9% e IBS 0,1%) e não aceita outras.
+* **A partir de 2027**: a calculadora exige que você informe as alíquotas. Enquanto a Receita não publicar
+  as de referência, a tela sugere CBS 8,8% / IBS 0,05% + 0,05% (editáveis), e o resultado sai marcado como
+  *cálculo simulado*.
+* **Simples Nacional**: informe as alíquotas efetivas de CBS e IBS do contribuinte (ex.: 2,75% e 1,25%).
+
+## Usando a API
+
+```bash
+curl -X POST http://localhost:3000/api/notas -H 'Content-Type: application/json' -d '{
+  "tipo": "servico",
+  "regime": "regular",
+  "dataFatoGerador": "2027-03-10",
+  "uf": "SP",
+  "municipio": 3550308,
+  "emitente":     { "cnpj": "12345678000195", "nome": "Tech Serviços Ltda" },
+  "destinatario": { "cpfCnpj": "98765432000198", "nome": "Cliente SA" },
+  "aliquotas":    { "cbs": 8.8, "ibsUf": 0.05, "ibsMun": 0.05 },
+  "itens": [
+    { "descricao": "Suporte em TI",        "nbs": "115013000", "cClassTrib": "000001", "quantidade": 10, "valorUnitario": 150 },
+    { "descricao": "Curso de capacitação", "nbs": "122011200", "cClassTrib": "200028", "quantidade": 1,  "valorUnitario": 1200, "desconto": 100 }
+  ]
+}'
+```
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| POST | `/api/simular` | Calcula sem gravar |
+| POST | `/api/notas` | Calcula e grava |
+| GET | `/api/notas` | Lista (`?pagina=&limite=&tipo=`) |
+| GET | `/api/notas/{id}` | Consulta (`?detalhe=completo` traz requisição e resposta oficiais) |
+| PUT | `/api/notas/{id}` | Altera e recalcula |
+| POST | `/api/notas/{id}/recalcular` | Recalcula com os mesmos dados |
+| DELETE | `/api/notas/{id}` | Exclui |
+| GET | `/api/notas/{id}/xml` | XML (NFS-e completa, ou grupos IBSCBS da NF-e) |
+| GET | `/api/notas/{id}/danfse` | PDF do DANFSe oficial (serviço) |
+| GET | `/api/catalogos/...` | UFs, municípios, CST/cClassTrib, NCM, NBS, alíquotas, atividades do Simples |
+| GET | `/api/saude`, `/api/versoes`, `/api/atualizacoes` | Operação |
+
+Cada item volta com `estado` (o `estadoItem` oficial: `CALCULADO`, `CALCULO_SIMULADO`,
+`INCONSISTENCIA_ENTRADA`...), os valores de CBS/IBS/IS, a memória de cálculo oficial e, se houver,
+os erros com o código da Receita (ex.: `REG-011 NCM não vinculada`). Um item com erro não impede o
+cálculo dos demais; a nota fica como `CALCULADA_COM_ERROS`.
+
+## Atualização automática
+
+O serviço `atualizador` verifica os três repositórios da Receita a cada `INTERVALO_HORAS` (padrão: 6 h).
+Quando encontra um commit novo no ramo `main`:
+
+1. **Compila** a imagem nova sem tocar na que está no ar.
+2. **Testa isolada**: sobe a versão nova num container à parte e confere um cálculo de referência
+   (ex.: CBS de R$ 1.000,00 em 2026 = R$ 9,00) ou a geração do PDF.
+3. **Implanta** (atualiza o `.env` e recria só o serviço afetado).
+4. **Confere de ponta a ponta** pelo simulador (nota de serviço, de material e do Simples).
+5. Se o passo 1 ou 2 falhar, nada muda. Se o passo 4 falhar, **volta para a versão anterior**.
+
+Tudo fica registrado e aparece na aba **Sistema**. Comandos úteis:
+
+```bash
+docker compose exec atualizador node /app/atualizador.mjs              # verificar e implantar agora
+docker compose exec atualizador node /app/atualizador.mjs --verificar  # só verificar
+docker compose logs -f atualizador
+```
+
+Para só ser avisado, sem implantar sozinho, use `AUTO_IMPLANTAR=false` no `.env`.
+
+> Se a Receita mudar o formato da API de forma incompatível, os testes do passo 2 ou 4 falham e a versão
+> antiga continua no ar. Nesse caso o simulador precisa de um ajuste antes de aceitar a versão nova.
+
+O agente usa o Docker da própria máquina (monta `/var/run/docker.sock`). Isso é normal para esse tipo de
+ferramenta, mas significa que ele tem controle sobre o Docker: não exponha essa máquina sem proteção.
+
+## Limitações conhecidas
+
+* A NFS-e nacional descreve **um** serviço por documento. Com vários itens, o XML/DANFSe usa o NBS e a
+  classificação do primeiro item e lista todos os itens nas informações complementares; os totais somam todos.
+* A Receita não publicou gerador de DANFE (NF-e). Para notas de material há um **espelho** imprimível
+  (`/notas/{id}/espelho`) com os mesmos dados.
+* Imposto Seletivo: no Simples, informe o valor já calculado (`valorImpostoSeletivo`). No regime regular o
+  simulador ainda não envia o grupo do IS.
+* O XML da NF-e vem só para o regime regular (a calculadora do Simples não gera XML).
+
+## Testes
+
+```bash
+cd api && npm install && npm test
+```
+
+## Colocar numa VPS (endereço fixo, HTTPS e login)
+
+Numa VPS com Ubuntu 24.04 (recomendado: 4 vCPU e 8 GB, ex.: Hetzner CX32), com o projeto em `/root/simulador-nf`:
+
+```bash
+bash simulador-nf/producao/instalar.sh                  # endereço gratuito https://<ip>.sslip.io
+bash simulador-nf/producao/instalar.sh meu.dominio.com  # ou o seu domínio, já apontando para o IP
+```
+
+O instalador instala o Docker, libera no firewall só SSH, 80 e 443, cria swap, gera a senha do banco e a
+senha de acesso, liga o HTTPS automático (Let's Encrypt, via Caddy) com login na frente de tudo, agenda
+backup diário do banco em `/root/backups` (14 dias) e mostra endereço, usuário e senha no final
+(guardados em `/root/simulador-acesso.txt`). Pode ser rodado de novo sem perder dados.
+
+* Trocar a senha de acesso: `bash simulador-nf/producao/trocar-senha.sh [nova-senha]`
+* A API passa a pedir o mesmo login (HTTP Basic): `curl -u admin:SENHA https://.../api/notas`
+
+## Publicar no Replit
+
+O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há
+Docker, então os scripts baixam o Java 25, o Maven e o Go, compilam as três ferramentas oficiais e
+rodam tudo numa única máquina, com a API/web na porta 3000.
+
+1. No Replit: **Create App → Import from GitHub** → escolha `CalculadoraRTC`.
+2. Abra a ferramenta **Database** e crie o banco **PostgreSQL** (o Replit cria a variável `DATABASE_URL`).
+3. Em **Secrets**, crie `USUARIO_WEB` e `SENHA_WEB` (login da tela e da API; sem eles fica aberto a qualquer um).
+4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
+5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
+   O build e o comando de execução já estão no `.replit`.
+
+Versões oficiais usadas: `replit/versoes.env`. Para atualizar, troque o commit ali e faça um novo deploy.
+O agente `atualizador/` depende de Docker e não roda no Replit.
+
+## Licença
+
+Este simulador usa os projetos da Receita Federal sob as licenças publicadas nos respectivos repositórios.

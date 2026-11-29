@@ -1,0 +1,48 @@
+# Constrói uma das calculadoras oficiais da Receita Federal (regime regular ou
+# Simples Nacional) a partir do código-fonte público, numa versão (commit) fixada.
+# O banco SQLite oficial é gerado com Flyway a partir dos scripts do repositório
+# calculadora-rtc-regime-regular, como indicam os README dos dois projetos.
+
+# 1) Código-fonte nas versões pedidas
+FROM alpine/git:v2.49.1 AS src
+# Opcional: certificados extras (proxy corporativo). Coloque arquivos .crt em oficiais/certs/.
+COPY certs/ /tmp/certs/
+RUN for c in /tmp/certs/*.crt; do [ -f "$c" ] && cat "$c" >> /etc/ssl/certs/ca-certificates.crt; done; true
+ARG REPO
+ARG REF=main
+ARG FLYWAY_REF=main
+WORKDIR /src
+RUN git clone https://github.com/ReceitaFederal/${REPO}.git app \
+ && git -C app checkout ${REF} \
+ && git -C app rev-parse HEAD > /src/COMMIT \
+ && git clone https://github.com/ReceitaFederal/calculadora-rtc-regime-regular.git flyway-src \
+ && git -C flyway-src checkout ${FLYWAY_REF} \
+ && rm -rf app/flyway && cp -r flyway-src/flyway app/flyway
+
+# 2) Banco oficial (Flyway) + JAR
+FROM maven:3.9.11-eclipse-temurin-25 AS build
+COPY certs/ /tmp/certs/
+RUN for c in /tmp/certs/*.crt; do [ -f "$c" ] || continue; \
+      keytool -importcert -noprompt -cacerts -storepass changeit -alias "$(basename $c)" -file "$c" >/dev/null 2>&1; \
+    done; true
+# Opcional: configurações de proxy para o Maven (ex.: -Dhttps.proxyHost=... -Dhttps.proxyPort=...)
+ARG JAVA_TOOL_OPTIONS
+ARG REPO
+ARG JAR
+COPY --from=src /src/app /src/app
+COPY --from=src /src/COMMIT /src/COMMIT
+WORKDIR /src/app
+RUN mkdir -p calculadora/db \
+ && mvn -q flyway:migrate -Dflyway.configFiles=./flyway/flyway-pro.conf --batch-mode --errors \
+ && mvn -q clean package -DskipTests --batch-mode \
+ && cp target/${JAR}.jar /src/app.jar \
+ && echo "${REPO}@$(cat /src/COMMIT)" > /src/VERSAO
+
+# 3) Imagem final enxuta
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY --from=build /src/app.jar app.jar
+COPY --from=build /src/app/calculadora/db/ calculadora/db/
+COPY --from=build /src/VERSAO VERSAO
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+ENTRYPOINT ["java","-Dspring.profiles.active=offline","-jar","app.jar"]
