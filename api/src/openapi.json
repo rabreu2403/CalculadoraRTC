@@ -348,7 +348,8 @@
        "application/json": {}
       }
      }
-    }
+    },
+    "description": "Opcional: \"origem\": { \"xml\": \"<XML de NF-e/NFS-e>\", \"danfe\": {valores de /api/importar/danfe} } — a resposta traz \"comparacao\" (divergências entre as tags do XML, o cálculo e o DANFE); em /api/notas o XML e o DANFE ficam guardados na nota."
    }
   },
   "/api/notas": {
@@ -377,7 +378,8 @@
        "application/json": {}
       }
      }
-    }
+    },
+    "description": "Opcional: \"origem\": { \"xml\": \"<XML de NF-e/NFS-e>\", \"danfe\": {valores de /api/importar/danfe} } — a resposta traz \"comparacao\" (divergências entre as tags do XML, o cálculo e o DANFE); em /api/notas o XML e o DANFE ficam guardados na nota."
    },
    "get": {
     "summary": "Lista notas",
@@ -870,6 +872,278 @@
     "responses": {
      "200": {
       "description": "{ usuarioTeste }"
+     }
+    }
+   }
+  },
+  "/api/importar/xml": {
+   "post": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Lê um XML de NF-e (com grupos IBSCBS) ou NFS-e nacional. Devolve a nota no formato de /api/simular (\"nota\"), os valores de cada tag (\"documento\") e avisos. Não grava nada.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ nota, documento, avisos }"
+     },
+     "400": {
+      "description": "Arquivo inválido"
+     },
+     "422": {
+      "description": "XML não reconhecido"
+     }
+    }
+   }
+  },
+  "/api/importar/danfe": {
+   "post": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Lê o PDF de um DANFE/DANFSe (melhor esforço: texto do PDF, sem OCR). Não grava nada.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/pdf": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe }: campos encontrados, origem de cada um e avisos"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/divergencias": {
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Compara nota (XML importado), espelho (cálculo) e DANFE importado. Cada linha traz o valor em cada fonte e a situação (igual | divergente | incompleto).",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "{ fontes, resumo, totais[], itens[], avisos }"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/xml-origem": {
+   "put": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Anexa (ou troca) o XML de origem da nota",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ documento, avisos, comparacao }"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Baixa o XML importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "XML",
+      "content": {
+       "application/xml": {}
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Remove o XML importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removido"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/danfe-externo": {
+   "put": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Anexa (ou troca) o PDF do DANFE/DANFSe externo e lê os valores. Cabeçalho opcional X-Nome-Arquivo.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/pdf": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe, comparacao }"
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Corrige à mão valores lidos do DANFE: { \"correcoes\": { \"totais.cbs\": 12.34, \"aliquotas.cbs\": 8.8, \"emitente.doc\": \"...\" } } (null apaga)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe, comparacao }"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "PDF do DANFE importado (?download para baixar)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {}
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Remove o DANFE importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removido"
      }
     }
    }
