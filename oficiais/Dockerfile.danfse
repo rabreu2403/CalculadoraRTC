@@ -13,7 +13,10 @@ COPY certs/ /tmp/certs/
 RUN for c in /tmp/certs/*.crt; do [ -f "$c" ] && cat "$c" >> /etc/ssl/certs/ca-certificates.crt; done; true
 WORKDIR /app
 COPY --from=src /app /app
-RUN go mod download \
+# Dependências atualizadas por segurança (ex.: Echo v5.3.1 tem vulnerabilidade crítica). Vazio = como a Receita fixou.
+ARG ATUALIZAR="github.com/labstack/echo/v5@v5.4.7"
+RUN if [ -n "$ATUALIZAR" ]; then go get $ATUALIZAR && go mod tidy; fi \
+ && go mod download \
  && go install github.com/swaggo/swag/cmd/swag@v1.16.6 \
  && /go/bin/swag init -g cmd/danfse/main.go -o ./api/swagger \
  && CGO_ENABLED=0 GOOS=linux go build -o danfse-service ./cmd/danfse
