@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Entrar · Simulador de Nota Fiscal</title>
   <link rel="stylesheet" href="/estilo.css">
+  <link rel="icon" href="/logo-blendit.png">
 </head>
 <body class="tela-acesso">
 <main class="acesso">
@@ -14,6 +15,7 @@
       <h1>Simulador de Nota Fiscal</h1>
       <p class="ajuda">CBS · IBS · Reforma Tributária, com as calculadoras oficiais da Receita Federal.
         Suas simulações ficam visíveis somente para você.</p>
+      <p class="ajuda"><a href="/inicio">Conheça o simulador</a> · acesso gratuito</p>
     </div>
 
     <div id="passo-dados">
@@ -164,7 +166,7 @@ fSenha.addEventListener('submit', async (ev) => {
 
 // Já logado? Vai direto para o simulador.
 fetch('/api/auth/eu').then((r) => { if (r.ok) location.href = '/'; }).catch(() => {});
-definirModo('cadastro');
+definirModo(new URLSearchParams(location.search).get('modo') === 'entrar' ? 'entrar' : 'cadastro');
 </script>
 </body>
 </html>

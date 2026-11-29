@@ -8,6 +8,7 @@ const express = require('express');
 const config = require('./config');
 const repo = require('./repositorio');
 const auth = require('./auth');
+const divulgacao = require('./divulgacao');
 const oficiais = require('./oficiais');
 const { normalizarNota, calcular, ErroValidacao } = require('./simulacao');
 const { gerarXmlNfse } = require('./nfse-xml');
@@ -18,6 +19,7 @@ app.use(express.json({ limit: '2mb' }));
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
 app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
+app.use(divulgacao.rotas); // página pública /inicio, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', (req, res, next) => {
   if (req.path === '/saude' || req.path === '/openapi.json') return next(); // abertas (não expõem dados)

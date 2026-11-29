@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="Receita Federal">
+  <!-- Marcador provisório. Troque pela marca oficial da Receita Federal (mesmo nome de arquivo), conforme o manual de uso do gov.br. -->
+  <text x="110" y="21" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#1351b4">RECEITA FEDERAL</text>
+  <text x="110" y="40" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#5b6675">Calculadora de Tributos oficial</text>
+</svg>
