@@ -1,0 +1,13 @@
+{
+  "name": "calculadora-rtc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulador de nota fiscal com as calculadoras oficiais da Reforma Tributária (atalhos para o Replit)",
+  "scripts": {
+    "build": "bash replit/construir.sh",
+    "db:migrar": "npm --prefix api ci --omit=dev --no-audit --no-fund && npm --prefix api run db:migrar",
+    "start": "bash replit/iniciar.sh",
+    "test": "npm --prefix api test"
+  },
+  "engines": { "node": ">=22" }
+}

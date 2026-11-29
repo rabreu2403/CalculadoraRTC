@@ -3,7 +3,7 @@
 # Confere a saúde, simula as notas de exemplo e gera um DANFSe.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-URL="${URL:-http://localhost:3000}"
+URL="${URL:-http://localhost:${PORTA:-5000}}"
 AUTH=(); [ -n "${USUARIO_WEB:-}" ] && AUTH=(-u "$USUARIO_WEB:${SENHA_WEB:-}")
 echo "Saúde: $(curl -s "$URL/api/saude")"
 for f in nota-material nota-servico nota-simples; do
