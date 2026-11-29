@@ -21,7 +21,7 @@ async function api(caminho, opcoes = {}) {
   let corpo = texto;
   try { corpo = JSON.parse(texto); } catch { /* texto puro */ }
   if (r.status === 401) {
-    location.href = `/entrar.html?volta=${encodeURIComponent(location.pathname + location.search)}`;
+    location.href = `/inicio?volta=${encodeURIComponent(location.pathname + location.search)}`;
     throw new Error('Faça login para continuar.');
   }
   if (!r.ok) {
@@ -40,7 +40,7 @@ async function carregarConta() {
 }
 $('#sair').addEventListener('click', async () => {
   await fetch('/api/auth/sair', { method: 'POST' }).catch(() => {});
-  location.href = '/entrar.html';
+  location.href = '/inicio';
 });
 
 // ------------------------------------------------------------------ Abas

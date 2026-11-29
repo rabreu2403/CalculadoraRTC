@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de Nota Fiscal CBS/IBS grátis · Blend IT</title>
+  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online ou automatize via API, e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP (MM e SD).">
+  <link rel="canonical" href="{{URL_BASE}}/inicio">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0b5cad">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Simulador de Nota Fiscal · Blend IT">
+  <meta property="og:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
+  <meta property="og:description" content="Teste online ou via API e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão (SD e MM).">
+  <meta property="og:url" content="{{URL_BASE}}/inicio">
+  <meta property="og:image" content="{{URL_BASE}}/og-imagem.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Simulador de Nota Fiscal CBS/IBS, acesso gratuito">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
+  <meta name="twitter:description" content="Teste online ou via API e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP.">
+  <meta name="twitter:image" content="{{URL_BASE}}/og-imagem.jpg">
+
+  <link rel="icon" href="/logo-blendit.png">
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="stylesheet" href="/inicio.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"Simulador de Nota Fiscal CBS/IBS",
+   "url":"{{URL_BASE}}/inicio","applicationCategory":"BusinessApplication","operatingSystem":"Web",
+   "inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
+   "publisher":{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}}
+  </script>
+</head>
+<body class="inicio">
+
+<header class="ini-topo">
+  <a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <nav class="ini-nav">
+    <a href="#como">Como funciona</a>
+    <a href="#especialistas">Especialistas SAP</a>
+    <a href="#compartilhar">Compartilhar</a>
+    <a class="botao sec" data-entrar="entrar" href="/entrar.html">Entrar</a>
+  </nav>
+</header>
+
+<main>
+  <section class="ini-hero">
+    <p class="selo">Acesso 100% gratuito</p>
+    <h1>Simule CBS e IBS com a <span>calculadora oficial</span> da Receita Federal</h1>
+    <p class="ini-sub">Monte notas de material (NF-e) e de serviço (NFS-e), veja a memória de cálculo,
+      gere XML e DANFSe e confira os valores que o seu SAP calcula. Teste online agora ou automatize os testes pela API.</p>
+    <div class="ini-cta">
+      <a class="botao grande" data-entrar="cadastro" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
+      <a class="botao grande sec" href="#especialistas">Falar com um especialista</a>
+    </div>
+    <ul class="ini-provas">
+      <li>Sem cartão de crédito</li>
+      <li>Calculadoras oficiais da Receita, em código aberto</li>
+      <li>Suas notas só você vê</li>
+    </ul>
+  </section>
+
+  <section class="ini-marcas" aria-label="Tecnologias">
+    <figure><span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" height="34"></span><figcaption>Desenvolvido por</figcaption></figure>
+    <figure><span class="logo-fundo"><img src="/marcas/receita-federal.svg" alt="Receita Federal" height="34"></span><figcaption>Usa a calculadora oficial da</figcaption></figure>
+    <figure><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><figcaption>Especialistas no ERP</figcaption></figure>
+  </section>
+
+  <section class="ini-noticia">
+    <blockquote>
+      “Calculadora passa a ser oferecida de forma aberta, gratuita e em código aberto para toda a sociedade.”
+    </blockquote>
+    <p>Em 18 de julho de 2025 a Receita Federal liberou a <strong>Calculadora de Tributos</strong>, o motor de cálculo
+      oficial da Reforma Tributária sobre o Consumo. Ela calcula <strong>CBS, IBS e Imposto Seletivo</strong>, mostra a
+      memória de cálculo e a base legal aplicada, e pode ser integrada a ERPs por API REST. Este simulador roda essa
+      calculadora (regime regular e Simples Nacional) e o gerador oficial de DANFSe, e acompanha as novas versões publicadas.</p>
+    <p class="fonte">Fonte: <a href="https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2025/julho/receita-federal-libera-ferramenta-oficial-de-calculo-da-reforma-tributaria-sobre-o-consumo" target="_blank" rel="noopener">Receita Federal libera ferramenta oficial de cálculo da Reforma Tributária sobre o Consumo</a>, gov.br, 18/07/2025.</p>
+  </section>
+
+  <section id="como" class="ini-secao">
+    <h2>Duas formas de testar</h2>
+    <div class="ini-cards">
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">🖥️</div>
+        <h3>Teste online</h3>
+        <p>Preencha a nota na tela, com itens, NCM/NBS, CST e classificação tributária. O resultado sai na hora, com
+          CBS, IBS (UF e município) e IS por item, espelho da nota, XML e DANFSe.</p>
+        <a data-entrar="cadastro" href="/entrar.html?modo=cadastro">Começar agora →</a>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">⚙️</div>
+        <h3>Testes automatizados via API</h3>
+        <p>Use a API REST com documentação OpenAPI para rodar baterias de notas a partir do seu pipeline ou do SAP,
+          e comparar os valores calculados pelo ERP com os da calculadora oficial.</p>
+        <a href="/api/openapi.json" target="_blank" rel="noopener">Ver a especificação da API →</a>
+      </article>
+    </div>
+  </section>
+
+  <section id="especialistas" class="ini-secao ini-especialistas">
+    <div>
+      <h2>Tire dúvidas com especialistas Blend IT no motor de cálculo do SAP</h2>
+      <p>Nosso time trabalha com a tributação no ERP SAP no dia a dia. Traga o seu caso e a gente ajuda a entender
+        a diferença entre o que o SAP calcula e o que a calculadora oficial espera.</p>
+      <ul class="ini-lista">
+        <li><strong>Recebimento de notas (MM):</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
+        <li><strong>Emissão de notas (SD e MM):</strong> faturamento de vendas e serviços, notas de saída do MM, CST, cClassTrib e grupos IBSCBS no XML.</li>
+      </ul>
+      <a class="botao grande" href="{{LINK_ESPECIALISTA}}" target="_blank" rel="noopener">Falar com um especialista</a>
+    </div>
+  </section>
+
+  <section id="compartilhar" class="ini-secao ini-compartilhar">
+    <h2>Conhece alguém que vai precisar disso?</h2>
+    <p>A Reforma Tributária muda o faturamento de todo mundo. Mande o simulador para o time fiscal, o contador ou o colega do SAP.</p>
+    <div class="ini-share">
+      <a class="botao share wpp" data-rede="whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="botao share lnk" data-rede="linkedin" href="#" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="botao share sec" data-rede="email" href="#">Email</a>
+      <button type="button" class="botao share sec" id="copiar">Copiar link</button>
+      <button type="button" class="botao share sec oculto" id="nativo">Mais opções…</button>
+    </div>
+    <p id="copiado" class="mensagem ok" role="status"></p>
+  </section>
+</main>
+
+<footer class="ini-rodape">
+  <p>Simulador independente desenvolvido pela Blend IT. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
+    pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
+  <p>SAP é marca registrada da SAP SE na Alemanha e em outros países. A Blend IT não é afiliada à SAP SE nem à Receita
+    Federal, e o uso dos nomes aqui serve apenas para identificar as tecnologias envolvidas.</p>
+  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/entrar.html">Entrar</a></p>
+</footer>
+
+<script>
+'use strict';
+(() => {
+  const url = `${location.origin}/inicio`;
+  const texto = 'Simulador de nota fiscal com a calculadora oficial da Receita Federal (CBS/IBS). Grátis, online ou via API:';
+  const comRef = (ref) => `${url}?ref=${ref}`;
+  const links = {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(`${texto} ${comRef('whatsapp')}`)}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(comRef('linkedin'))}`,
+    email: `mailto:?subject=${encodeURIComponent('Simulador grátis de CBS/IBS com a calculadora oficial')}&body=${encodeURIComponent(`${texto}\n${comRef('email')}`)}`,
+  };
+  document.querySelectorAll('[data-rede]').forEach((a) => { a.href = links[a.dataset.rede]; });
+
+  const aviso = document.getElementById('copiado');
+  document.getElementById('copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(comRef('link')); aviso.textContent = 'Link copiado. Agora é só colar.'; }
+    catch { aviso.textContent = comRef('link'); }
+  });
+  const nativo = document.getElementById('nativo');
+  if (navigator.share) {
+    nativo.classList.remove('oculto');
+    nativo.addEventListener('click', () => navigator.share({ title: document.title, text: texto, url: comRef('app') }).catch(() => {}));
+  }
+
+  // Mantém o destino (?volta=) e a origem (?ref=) ao ir para o cadastro/login.
+  const q = new URLSearchParams(location.search);
+  const volta = q.get('volta');
+  document.querySelectorAll('[data-entrar]').forEach((a) => {
+    const p = new URLSearchParams();
+    if (a.dataset.entrar === 'cadastro') p.set('modo', 'cadastro');
+    if (volta && volta.startsWith('/') && !volta.startsWith('//')) p.set('volta', volta);
+    a.href = `/entrar.html${p.toString() ? `?${p}` : ''}`;
+  });
+  try { if (q.get('ref')) sessionStorage.setItem('origem', q.get('ref')); } catch { /* sem storage */ }
+
+  // Já logado? Mostra atalho para o simulador no lugar de "Entrar".
+  fetch('/api/auth/eu').then((r) => {
+    if (!r.ok) return;
+    document.querySelectorAll('[data-entrar]').forEach((a) => { a.href = '/'; if (a.dataset.entrar === 'entrar') a.textContent = 'Abrir o simulador'; });
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

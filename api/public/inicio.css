@@ -1,0 +1,66 @@
+/* Página pública de divulgação (/inicio). Usa as cores de estilo.css. */
+.inicio { font-size: 16px; line-height: 1.55; }
+.inicio main { max-width: 1040px; padding: 0 16px; }
+.botao { display: inline-block; text-decoration: none; border-radius: 8px; border: 1px solid var(--primaria); background: var(--primaria); color: #fff; padding: 9px 16px; font-weight: 600; cursor: pointer; font: inherit; font-weight: 600; }
+.botao:hover { background: var(--primaria-escura); }
+.botao.sec { background: transparent; color: var(--primaria); }
+.botao.sec:hover { background: var(--realce); }
+.botao.grande { padding: 13px 22px; font-size: 17px; }
+
+.ini-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; max-width: 1072px; margin: 0 auto; }
+.ini-nav { display: flex; align-items: center; gap: 18px; font-size: 15px; }
+.ini-nav a:not(.botao) { color: var(--suave); text-decoration: none; }
+.ini-nav a:not(.botao):hover { color: var(--texto); }
+
+.ini-hero { text-align: center; padding: 48px 0 32px; }
+.selo { display: inline-block; margin: 0 0 16px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); font-weight: 700; font-size: 14px; }
+.ini-hero h1 { font-size: clamp(30px, 5.4vw, 52px); line-height: 1.12; margin: 0 auto 16px; max-width: 860px; letter-spacing: -0.02em; }
+.ini-hero h1 span { color: var(--primaria); }
+.ini-sub { color: var(--suave); font-size: clamp(16px, 2vw, 19px); max-width: 720px; margin: 0 auto 28px; }
+.ini-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.ini-provas { list-style: none; padding: 0; margin: 22px 0 0; display: flex; gap: 8px 22px; justify-content: center; flex-wrap: wrap; color: var(--suave); font-size: 14px; }
+.ini-provas li::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+
+.ini-marcas { display: flex; justify-content: center; align-items: flex-start; gap: 20px 48px; flex-wrap: wrap; padding: 26px 0; border-top: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+.ini-marcas figure { margin: 0; display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; }
+.ini-marcas figcaption { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .06em; }
+.ini-marcas .logo-fundo { padding: 8px 14px; border-radius: 8px; height: 52px; }
+.ini-marcas .logo-fundo img { height: 34px; width: auto; }
+
+.ini-noticia { max-width: 780px; margin: 40px auto; }
+.ini-noticia blockquote { margin: 0 0 16px; padding: 4px 0 4px 18px; border-left: 4px solid var(--primaria); font-size: 20px; font-weight: 600; }
+.ini-noticia .fonte { font-size: 13px; color: var(--suave); }
+
+.ini-secao { padding: 32px 0; }
+.ini-secao h2 { font-size: clamp(22px, 3.2vw, 30px); margin: 0 0 18px; letter-spacing: -0.01em; }
+.ini-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.ini-cards .cartao { padding: 22px; margin: 0; }
+.ini-cards h3 { margin: 6px 0 8px; font-size: 19px; }
+.ini-cards p { color: var(--suave); margin: 0 0 12px; }
+.ini-cards a { font-weight: 600; text-decoration: none; }
+.icone { font-size: 28px; }
+
+.ini-especialistas > div { background: var(--realce); border: 1px solid var(--borda); border-radius: 14px; padding: 28px; }
+.ini-especialistas p { max-width: 760px; }
+.ini-lista { padding-left: 20px; margin: 0 0 22px; max-width: 820px; }
+.ini-lista li { margin-bottom: 8px; }
+
+.ini-compartilhar { text-align: center; }
+.ini-compartilhar > p { color: var(--suave); max-width: 640px; margin: 0 auto 18px; }
+.ini-share { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.botao.wpp { background: #1f8f4e; border-color: #1f8f4e; }
+.botao.wpp:hover { background: #18733e; }
+.botao.lnk { background: #0a66c2; border-color: #0a66c2; }
+.botao.lnk:hover { background: #084e96; }
+.ini-compartilhar .mensagem { min-height: 1.5em; margin-top: 10px; }
+
+.ini-rodape { max-width: 1040px; margin: 24px auto 0; padding: 22px 16px 36px; border-top: 1px solid var(--borda); color: var(--suave); font-size: 13px; }
+.ini-rodape p { margin: 0 0 8px; }
+
+@media (max-width: 640px) {
+  .ini-nav a:not(.botao) { display: none; }
+  .ini-hero { padding-top: 28px; }
+  .ini-cta .botao { width: 100%; text-align: center; }
+  .ini-especialistas > div { padding: 20px; }
+  .ini-especialistas .botao { width: 100%; text-align: center; }
+}

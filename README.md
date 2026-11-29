@@ -213,6 +213,20 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   conta, então não grave dados reais nela. Ao apagar o Secret (ou trocar para `false`) e reiniciar,
   ela deixa de entrar e as sessões abertas por ela deixam de valer.
 
+## Página de divulgação (/inicio)
+
+Quem chega sem login cai em `/inicio`, uma página pública que explica o simulador, leva ao cadastro e tem botões
+para compartilhar (WhatsApp, LinkedIn, email, copiar link). É esse o endereço para divulgar: ele traz as
+metatags de prévia de link (Open Graph) com a imagem `api/public/og-imagem.jpg`. Secrets opcionais:
+
+* `URL_PUBLICA`: endereço público do site (ex.: `https://simulador.blendit.com`), usado nas prévias de link.
+  Sem ele, vale o endereço pelo qual a pessoa acessou.
+* `CONTATO_WHATSAPP` (número com DDI, ex.: `5521999999999`) ou `CONTATO_EMAIL`: destino do botão
+  "Falar com um especialista". Sem nenhum dos dois, o botão abre blendit.com.
+
+Os logos da SAP e da Receita Federal em `api/public/marcas/` são marcadores provisórios: troque pelos arquivos
+oficiais (mesmo nome) respeitando as regras de uso de cada marca.
+
 ## Publicar no Replit
 
 O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há

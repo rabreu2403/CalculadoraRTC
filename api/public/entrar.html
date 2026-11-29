@@ -15,6 +15,7 @@
       <h1>Simulador de Nota Fiscal</h1>
       <p class="ajuda">CBS · IBS · Reforma Tributária, com as calculadoras oficiais da Receita Federal.
         Suas simulações ficam visíveis somente para você.</p>
+      <p class="ajuda"><a href="/inicio">Conheça o simulador</a> · acesso gratuito</p>
     </div>
 
     <div class="alternador" id="modo">
@@ -178,6 +179,8 @@ const aviso = new URLSearchParams(location.search).get('aviso');
 if (aviso === 'senha') mensagem('Senha criada. Entre com a nova senha. Por segurança, as sessões abertas em outros aparelhos foram encerradas.', 'ok');
 const emailInicial = new URLSearchParams(location.search).get('email');
 if (emailInicial) $('#form-entrar').email.value = emailInicial;
+
+if (new URLSearchParams(location.search).get('modo') === 'cadastro') mostrar('cadastro'); // vindo de /inicio
 
 // Já logado? Vai direto para o simulador.
 fetch('/api/auth/eu').then((r) => { if (r.ok) irPara(destino()); }).catch(() => {});
