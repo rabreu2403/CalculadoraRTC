@@ -7,6 +7,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
+    "db:migrar": "node src/migrar.js",
     "test": "node --test"
   },
   "engines": { "node": ">=22" },

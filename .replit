@@ -7,10 +7,10 @@ channel = "stable-25_05"
 packages = ["git", "curl", "gnutar", "gzip"]
 
 [env]
-PORTA = "3000"
+PORTA = "5000"
 
 [[ports]]
-localPort = 3000
+localPort = 5000
 externalPort = 80
 
 [deployment]

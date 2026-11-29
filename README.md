@@ -173,12 +173,15 @@ backup diário do banco em `/root/backups` (14 dias) e mostra endereço, usuári
 
 O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há
 Docker, então os scripts baixam o Java 25, o Maven e o Go, compilam as três ferramentas oficiais e
-rodam tudo numa única máquina, com a API/web na porta 3000.
+rodam tudo numa única máquina, com a API/web na porta 5000 (a que o Preview do Replit usa).
 
 1. No Replit: **Create App → Import from GitHub** → escolha `CalculadoraRTC`.
 2. Abra a ferramenta **Database** e crie o banco **PostgreSQL** (o Replit cria a variável `DATABASE_URL`).
+   Para preparar as tabelas à parte, rode `npm run db:migrar` no Shell. Se quiser que a aplicação
+   não mexa no banco ao iniciar, crie o Secret `MIGRAR_AO_INICIAR=false` (por padrão ela confere as tabelas, sem apagar nada).
 3. Em **Secrets**, crie `USUARIO_WEB` e `SENHA_WEB` (login da tela e da API; sem eles fica aberto a qualquer um).
 4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
+   Depois, no **Shell**, rode `bash replit/testar.sh` para simular as notas de exemplo e gerar um DANFSe.
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
    O build e o comando de execução já estão no `.replit`.
 
