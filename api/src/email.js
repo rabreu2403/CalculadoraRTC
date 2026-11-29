@@ -43,8 +43,27 @@ async function enviarCodigo(para, nome, codigo) {
   return { codigoDev: codigo };
 }
 
+/** Envia o link de "Esqueci minha senha". Em desenvolvimento sem provedor, o link sai no console. */
+async function enviarLinkSenha(para, nome, link, validadeMin) {
+  const msg = {
+    to: para,
+    subject: 'Simulador de Nota Fiscal: criar uma nova senha',
+    text: `Olá, ${nome}!\n\nRecebemos um pedido para criar uma nova senha da sua conta no Simulador de Nota Fiscal.\n`
+      + `Abra este link (vale ${validadeMin} minutos e uma única vez):\n${link}\n\n`
+      + 'Se não foi você, ignore este email: sua senha atual continua valendo.\n\nBlend IT · Simulador de Nota Fiscal',
+    html: `<p>Olá, ${escapar(nome)}!</p><p>Recebemos um pedido para criar uma nova senha da sua conta no Simulador de Nota Fiscal.</p>`
+      + `<p>O link abaixo vale por <strong>${validadeMin} minutos</strong> e só pode ser usado uma vez.</p>`
+      + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Criar nova senha</a></p>`
+      + '<p style="color:#777">Se não foi você, ignore este email: sua senha atual continua valendo.</p>'
+      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+  };
+  if (provedor() === 'resend') return enviarResend(msg);
+  if (env.NODE_ENV === 'production') throw new Error('Envio de email não configurado (RESEND_API_KEY).');
+  console.log(`[email de desenvolvimento] para ${para}: link para nova senha ${link}`);
+}
+
 function escapar(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-module.exports = { enviarCodigo, provedor };
+module.exports = { enviarCodigo, enviarLinkSenha, provedor };
