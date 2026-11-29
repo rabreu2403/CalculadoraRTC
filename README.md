@@ -209,7 +209,8 @@ rodam tudo numa única máquina, com a API/web na porta 5000 (a que o Preview do
 
 **Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar`. Ele baixa a `main`
 (só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou e
-prepara o banco. Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
+prepara o banco. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
+(se o GitHub também mudar o `.replit`, vale a versão do GitHub e a sua fica em `.replit.antes-atualizar`). Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
 
 Versões oficiais usadas: `replit/versoes.env`. Para atualizar, troque o commit ali (por pull request), faça o merge e rode `npm run atualizar`.
 O agente `atualizador/` depende de Docker e não roda no Replit.

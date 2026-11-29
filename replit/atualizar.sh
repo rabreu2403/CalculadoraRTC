@@ -15,9 +15,18 @@ if [ "$ramo_atual" != "$RAMO" ]; then
   exit 1
 fi
 
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+# O próprio Replit reescreve o .replit (e às vezes o replit.nix) sozinho. Esses arquivos não
+# bloqueiam a atualização: a versão local é guardada e devolvida depois.
+CONFIG_REPLIT=(.replit replit.nix)
+alterados_config=()
+for f in "${CONFIG_REPLIT[@]}"; do
+  if git ls-files --error-unmatch "$f" >/dev/null 2>&1 && ! git diff --quiet HEAD -- "$f"; then
+    alterados_config+=("$f")
+  fi
+done
+if [ -n "$(git status --porcelain --untracked-files=no -- . "${CONFIG_REPLIT[@]/#/:!}")" ]; then
   echo "Há arquivos alterados aqui no Replit que ainda não estão no GitHub:" >&2
-  git status --short --untracked-files=no >&2
+  git status --short --untracked-files=no -- . "${CONFIG_REPLIT[@]/#/:!}" >&2
   echo "" >&2
   echo "Para não perder nada, nada foi atualizado. Escolha uma opção:" >&2
   echo "  - mandar essas mudanças para o GitHub (painel Git: commit e push, ou abrir um pull request), ou" >&2
@@ -28,12 +37,34 @@ fi
 antes="$(git rev-parse HEAD)"
 echo "Buscando novidades em $REMOTO/$RAMO..."
 git fetch -q "$REMOTO" "$RAMO"
+
+# Guarda a configuração local do Replit e deixa o arquivo como no Git para poder avançar
+GUARDA="$(mktemp -d)"
+for f in "${alterados_config[@]}"; do
+  cp "$f" "$GUARDA/$f"
+  git checkout -q -- "$f"
+done
+devolver_config() {
+  for f in "${alterados_config[@]}"; do
+    if [ "$(git rev-parse HEAD)" != "$antes" ] && ! git diff --quiet "$antes" HEAD -- "$f"; then
+      # o GitHub trouxe uma versão nova do arquivo: ela vale; a local fica guardada ao lado
+      cp "$GUARDA/$f" "$f.antes-atualizar"
+      echo "→ $f veio atualizado do GitHub. Sua versão anterior ficou em $f.antes-atualizar."
+    else
+      cp "$GUARDA/$f" "$f"
+    fi
+  done
+  rm -rf "$GUARDA"
+}
+
 if ! git merge -q --ff-only FETCH_HEAD 2>/dev/null; then
+  devolver_config
   echo "A '$RAMO' daqui tem commits que não estão no GitHub, então não dá para só avançar." >&2
   echo "Mande esses commits para o GitHub (push) ou peça ajuda para juntar as duas versões." >&2
   exit 1
 fi
 depois="$(git rev-parse HEAD)"
+devolver_config
 
 if [ "$antes" = "$depois" ]; then
   echo "Já estava na versão mais nova ($(git log -1 --format='%h %s'))."
