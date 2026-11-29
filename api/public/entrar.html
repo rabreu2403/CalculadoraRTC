@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Simulador de Nota Fiscal</title>
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="tela-acesso">
+<main class="acesso">
+  <div class="cartao">
+    <div class="acesso-marca">
+      <span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" width="160" height="38"></span>
+      <h1>Simulador de Nota Fiscal</h1>
+      <p class="ajuda">CBS · IBS · Reforma Tributária, com as calculadoras oficiais da Receita Federal.
+        Suas simulações ficam visíveis somente para você.</p>
+    </div>
+
+    <div id="passo-dados">
+      <div class="alternador" id="modo">
+        <button type="button" data-v="cadastro" class="sel">Criar conta</button>
+        <button type="button" data-v="entrar">Já tenho conta</button>
+      </div>
+      <form id="form-dados" class="pilha">
+        <label class="so-cadastro">Nome <input name="nome" autocomplete="name" maxlength="120"></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+        <label class="so-cadastro">Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" placeholder="(11) 99999-9999" maxlength="20"></label>
+        <button type="submit">Receber código por email</button>
+      </form>
+    </div>
+
+    <div id="passo-codigo" class="oculto">
+      <p>Enviamos um código de 6 dígitos para <strong id="email-enviado"></strong>. Ele vale por 15 minutos.</p>
+      <form id="form-codigo" class="pilha">
+        <label>Código <input name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required class="codigo"></label>
+        <button type="submit">Confirmar e entrar</button>
+      </form>
+      <div class="acoes acesso-links">
+        <button type="button" class="sec" id="reenviar">Reenviar código</button>
+        <button type="button" class="sec" id="voltar">Trocar email</button>
+      </div>
+    </div>
+
+    <p id="mensagem" class="mensagem" role="status"></p>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const fDados = $('#form-dados');
+const fCodigo = $('#form-codigo');
+let modo = 'cadastro';
+let emailAtual = '';
+
+async function post(caminho, corpo) {
+  const r = await fetch(caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(dados.erro || `Erro ${r.status}`); e.dados = dados; throw e; }
+  return dados;
+}
+function mensagem(texto, tipo) {
+  const m = $('#mensagem');
+  m.textContent = texto || '';
+  m.className = `mensagem ${tipo || ''}`;
+}
+function definirModo(v) {
+  modo = v;
+  document.querySelectorAll('#modo button').forEach((b) => b.classList.toggle('sel', b.dataset.v === v));
+  document.querySelectorAll('.so-cadastro').forEach((el) => el.classList.toggle('oculto', v !== 'cadastro'));
+  fDados.nome.required = v === 'cadastro';
+  fDados.telefone.required = v === 'cadastro';
+  mensagem('');
+}
+document.querySelectorAll('#modo button').forEach((b) => b.addEventListener('click', () => definirModo(b.dataset.v)));
+
+async function pedirCodigo() {
+  const corpo = modo === 'cadastro'
+    ? { nome: fDados.nome.value, email: fDados.email.value, telefone: fDados.telefone.value }
+    : { email: fDados.email.value };
+  const r = await post(modo === 'cadastro' ? '/api/auth/cadastro' : '/api/auth/entrar', corpo);
+  emailAtual = r.email;
+  $('#email-enviado').textContent = r.email;
+  $('#passo-dados').classList.add('oculto');
+  $('#passo-codigo').classList.remove('oculto');
+  fCodigo.codigo.value = r.codigoDev || '';
+  fCodigo.codigo.focus();
+  mensagem(r.codigoDev ? 'Modo de desenvolvimento: o envio de email não está configurado, o código já foi preenchido.' : '', 'aviso');
+}
+
+fDados.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const botao = fDados.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try { await pedirCodigo(); } catch (e) {
+    mensagem(e.message, 'erro');
+    if (e.dados?.cadastrar) definirModo('cadastro');
+  } finally { botao.disabled = false; }
+});
+
+fCodigo.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const botao = fCodigo.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try {
+    await post('/api/auth/verificar', { email: emailAtual, codigo: fCodigo.codigo.value });
+    const destino = new URLSearchParams(location.search).get('volta');
+    location.href = destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/';
+  } catch (e) { mensagem(e.message, 'erro'); } finally { botao.disabled = false; }
+});
+
+$('#reenviar').addEventListener('click', async () => {
+  try {
+    const r = await post('/api/auth/entrar', { email: emailAtual });
+    if (r.codigoDev) fCodigo.codigo.value = r.codigoDev;
+    mensagem('Enviamos um novo código.', 'ok');
+  } catch (e) { mensagem(e.message, 'erro'); }
+});
+$('#voltar').addEventListener('click', () => {
+  $('#passo-codigo').classList.add('oculto');
+  $('#passo-dados').classList.remove('oculto');
+  mensagem('');
+});
+
+// Já logado? Vai direto para o simulador.
+fetch('/api/auth/eu').then((r) => { if (r.ok) location.href = '/'; }).catch(() => {});
+definirModo('cadastro');
+</script>
+</body>
+</html>

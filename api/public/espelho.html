@@ -37,7 +37,10 @@
   const doc = (d) => { const s = String(d || '').replace(/\D/g, ''); if (s.length === 14) return s.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5'); if (s.length === 11) return s.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'); return s || '—'; };
   const caixa = (rot, val) => `<div class="caixa"><span class="rot">${rot}</span><div class="val">${val}</div></div>`;
   const id = location.pathname.split('/')[2];
-  fetch(`/api/notas/${id}`).then((r) => r.json()).then((n) => {
+  fetch(`/api/notas/${id}`).then((r) => {
+    if (r.status === 401) { location.href = `/entrar.html?volta=${encodeURIComponent(location.pathname)}`; return {}; }
+    return r.json();
+  }).then((n) => {
     if (!n.id) { document.getElementById('folha').textContent = 'Nota não encontrada.'; return; }
     const t = n.totais || {};
     const servico = n.tipo === 'servico';

@@ -22,7 +22,7 @@ async function migrar() {
   }
 }
 
-async function salvar(id, nota, calculo, existente = false) {
+async function salvar(usuarioId, id, nota, calculo, existente = false) {
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
@@ -30,20 +30,20 @@ async function salvar(id, nota, calculo, existente = false) {
     const valores = [id, nota.tipo, nota.regime, nota.dataFatoGerador, nota.uf, nota.municipio,
       nota.emitente, nota.destinatario, parametros, calculo.situacao, calculo.totais.baseCalculo || 0,
       calculo.totais.tributos || 0, calculo.totais, calculo.requisicao, calculo.resposta, calculo.versoes,
-      nota.observacoes];
+      nota.observacoes, usuarioId];
     if (existente) {
       await cliente.query(
         `UPDATE nota SET tipo=$2, regime=$3, data_fato_gerador=$4, uf=$5, municipio=$6, emitente=$7,
            destinatario=$8, parametros=$9, situacao=$10, total_itens=$11, total_tributos=$12, totais=$13,
            requisicao_calculo=$14, resposta_calculo=$15, versoes=$16, observacoes=$17, atualizada_em=now()
-         WHERE id=$1`, valores);
+         WHERE id=$1 AND usuario_id=$18`, valores);
       await cliente.query('DELETE FROM nota_item WHERE nota_id=$1', [id]);
     } else {
       await cliente.query(
         `INSERT INTO nota (id, tipo, regime, data_fato_gerador, uf, municipio, emitente, destinatario,
            parametros, situacao, total_itens, total_tributos, totais, requisicao_calculo, resposta_calculo,
-           versoes, observacoes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, valores);
+           versoes, observacoes, usuario_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, valores);
     }
     for (const it of calculo.itens) {
       await cliente.query(
@@ -63,7 +63,7 @@ async function salvar(id, nota, calculo, existente = false) {
   } finally {
     cliente.release();
   }
-  return buscar(id);
+  return buscar(usuarioId, id);
 }
 
 const n = (v) => (v === null || v === undefined ? null : Number(v));
@@ -116,8 +116,8 @@ function paraApi(linha, itens) {
   return nota;
 }
 
-async function buscar(id, { comCalculo = false } = {}) {
-  const { rows } = await pool.query('SELECT * FROM nota WHERE id=$1', [id]);
+async function buscar(usuarioId, id, { comCalculo = false } = {}) {
+  const { rows } = await pool.query('SELECT * FROM nota WHERE id=$1 AND usuario_id=$2', [id, usuarioId]);
   if (!rows.length) return null;
   const itens = await pool.query('SELECT * FROM nota_item WHERE nota_id=$1 ORDER BY numero', [id]);
   const nota = paraApi(rows[0], itens.rows);
@@ -128,13 +128,13 @@ async function buscar(id, { comCalculo = false } = {}) {
   return nota;
 }
 
-async function listar({ limite = 50, pagina = 1, tipo } = {}) {
+async function listar(usuarioId, { limite = 50, pagina = 1, tipo } = {}) {
   const lim = Math.min(Math.max(Number(limite) || 50, 1), 200);
   const desloc = (Math.max(Number(pagina) || 1, 1) - 1) * lim;
-  const filtros = [];
-  const params = [];
+  const params = [usuarioId];
+  const filtros = ['usuario_id=$1'];
   if (tipo) { params.push(tipo); filtros.push(`tipo=$${params.length}`); }
-  const where = filtros.length ? `WHERE ${filtros.join(' AND ')}` : '';
+  const where = `WHERE ${filtros.join(' AND ')}`;
   const total = await pool.query(`SELECT count(*)::int AS c FROM nota ${where}`, params);
   params.push(lim, desloc);
   const { rows } = await pool.query(
@@ -148,8 +148,8 @@ async function listar({ limite = 50, pagina = 1, tipo } = {}) {
   };
 }
 
-async function remover(id) {
-  const r = await pool.query('DELETE FROM nota WHERE id=$1', [id]);
+async function remover(usuarioId, id) {
+  const r = await pool.query('DELETE FROM nota WHERE id=$1 AND usuario_id=$2', [id, usuarioId]);
   return r.rowCount > 0;
 }
 

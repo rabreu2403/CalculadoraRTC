@@ -76,6 +76,8 @@ services:
       DANFSE_URL: http://danfse:8080
       LOG_ATUALIZACOES: /estado/atualizacoes.jsonl
       VERSOES_ARQUIVO: /estado/versoes.json
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
     ports:
       - "${PORTA_WEB:-3000}:3000"
     volumes:

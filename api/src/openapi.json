@@ -3,9 +3,161 @@
  "info": {
   "title": "Simulador de Nota Fiscal — CBS/IBS",
   "version": "1.0.0",
-  "description": "Simula NF-e (material) e NFS-e (serviço) com N itens usando as calculadoras oficiais da Receita Federal (calculadora-rtc-regime-regular, calculadora-rtc-simples-nacional e calculadora-rtc-gerador-danfse). Sem validade fiscal."
+  "description": "Simula NF-e (material) e NFS-e (serviço) com N itens usando as calculadoras oficiais da Receita Federal (calculadora-rtc-regime-regular, calculadora-rtc-simples-nacional e calculadora-rtc-gerador-danfse). Sem validade fiscal.\n\nAcesso: cadastre-se em POST /api/auth/cadastro, confirme o código recebido por email em POST /api/auth/verificar e use o token devolvido em \"Authorization: Bearer <token>\". Cada usuário só vê as próprias notas."
  },
  "paths": {
+  "/api/auth/cadastro": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Cria a conta (nome, email, telefone) e envia um código de 6 dígitos por email",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "nome",
+         "email",
+         "telefone"
+        ],
+        "properties": {
+         "nome": {
+          "type": "string"
+         },
+         "email": {
+          "type": "string"
+         },
+         "telefone": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Código enviado"
+     },
+     "400": {
+      "description": "Dados inválidos"
+     },
+     "429": {
+      "description": "Muitos pedidos"
+     }
+    }
+   }
+  },
+  "/api/auth/entrar": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Envia um novo código para quem já tem conta",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email"
+        ],
+        "properties": {
+         "email": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Código enviado"
+     },
+     "404": {
+      "description": "Email não cadastrado"
+     },
+     "429": {
+      "description": "Muitos pedidos"
+     }
+    }
+   }
+  },
+  "/api/auth/verificar": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Confere o código e devolve o token de acesso (e o cookie da web)",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "codigo"
+        ],
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "codigo": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ usuario, token, expiraEmDias }"
+     },
+     "400": {
+      "description": "Código incorreto ou expirado"
+     }
+    }
+   }
+  },
+  "/api/auth/sair": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Encerra a sessão atual",
+    "responses": {
+     "204": {
+      "description": "Sessão encerrada"
+     }
+    }
+   }
+  },
+  "/api/auth/eu": {
+   "get": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Dados do usuário logado",
+    "responses": {
+     "200": {
+      "description": "Usuário"
+     },
+     "401": {
+      "description": "Sem sessão"
+     }
+    }
+   }
+  },
   "/api/simular": {
    "post": {
     "summary": "Calcula os tributos sem gravar",
@@ -481,7 +633,8 @@
        "application/json": {}
       }
      }
-    }
+    },
+    "security": []
    }
   },
   "/api/versoes": {
@@ -692,6 +845,18 @@
      }
     }
    }
+  },
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Token devolvido por POST /api/auth/verificar (vale 30 dias). Na web o mesmo token vai no cookie \"sessao\"."
+   }
   }
- }
+ },
+ "security": [
+  {
+   "token": []
+  }
+ ]
 }

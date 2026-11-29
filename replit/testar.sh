@@ -4,7 +4,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL="${URL:-http://localhost:${PORTA:-5000}}"
-AUTH=(); [ -n "${USUARIO_WEB:-}" ] && AUTH=(-u "$USUARIO_WEB:${SENHA_WEB:-}")
+# As notas pertencem a um usuário: use TOKEN=... (devolvido ao confirmar o código) ou entre agora pelo email.
+if [ -z "${TOKEN:-}" ]; then
+  read -rp "Email da sua conta no simulador: " EMAIL
+  curl -s -X POST "$URL/api/auth/entrar" -H 'content-type: application/json' -d "{\"email\":\"$EMAIL\"}"; echo
+  read -rp "Código recebido por email: " CODIGO
+  TOKEN=$(curl -s -X POST "$URL/api/auth/verificar" -H 'content-type: application/json' \
+    -d "{\"email\":\"$EMAIL\",\"codigo\":\"$CODIGO\"}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).token||""))')
+  [ -n "$TOKEN" ] || { echo "Código inválido." >&2; exit 1; }
+fi
+AUTH=(-H "Authorization: Bearer $TOKEN")
 echo "Saúde: $(curl -s "$URL/api/saude")"
 for f in nota-material nota-servico nota-simples; do
   r=$(curl -s "${AUTH[@]}" -X POST "$URL/api/simular" -H 'content-type: application/json' --data @"atualizador/amostras/$f.json")

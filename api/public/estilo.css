@@ -87,8 +87,28 @@ td.base { text-align: right; font-variant-numeric: tabular-nums; }
 details summary { cursor: pointer; color: var(--primaria); font-size: 12px; }
 pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--fundo); padding: 8px; border-radius: 6px; max-height: 320px; overflow: auto; }
 .servico .col-cod::after { content: ""; }
+/* Marca Blend IT: o logo tem texto escuro, então fica sobre fundo claro também no tema escuro */
+.logo-fundo { display: inline-flex; align-items: center; background: #fff; border-radius: 6px; padding: 4px 8px; }
+.logo-fundo img { display: block; height: 28px; width: auto; }
+.conta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--suave); }
+.conta button { padding: 5px 10px; }
+/* Tela de acesso (cadastro / código) */
+.tela-acesso { min-height: 100vh; display: flex; align-items: center; }
+.acesso { max-width: 420px; width: 100%; }
+.acesso-marca { text-align: center; margin-bottom: 16px; }
+.acesso-marca .logo-fundo img { height: 38px; }
+.acesso-marca h1 { font-size: 20px; margin: 14px 0 6px; }
+.pilha { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.pilha button { margin-top: 4px; }
+.codigo { font-size: 22px; letter-spacing: 8px; text-align: center; }
+.acesso-links { justify-content: space-between; margin-top: 10px; }
+.mensagem { min-height: 1.2em; margin: 12px 0 0; }
+.mensagem.erro { color: var(--erro); }
+.mensagem.ok { color: var(--ok); }
+.mensagem.aviso { color: var(--alerta); }
 @media (max-width: 720px) {
   .duas { grid-template-columns: 1fr; }
   .grade .largo { grid-column: span 1; }
   .saude { margin-left: 0; }
+  .conta { width: 100%; justify-content: space-between; }
 }

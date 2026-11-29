@@ -7,6 +7,7 @@ const express = require('express');
 
 const config = require('./config');
 const repo = require('./repositorio');
+const auth = require('./auth');
 const oficiais = require('./oficiais');
 const { normalizarNota, calcular, ErroValidacao } = require('./simulacao');
 const { gerarXmlNfse } = require('./nfse-xml');
@@ -15,19 +16,13 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '2mb' }));
 
-// Login opcional (usado no Replit, onde não há o Caddy da VPS na frente).
-// Ligado quando USUARIO_WEB e SENHA_WEB estão definidos (Secrets do Replit).
-if (process.env.USUARIO_WEB && process.env.SENHA_WEB) {
-  const esperado = Buffer.from(`${process.env.USUARIO_WEB}:${process.env.SENHA_WEB}`);
-  app.use((req, res, next) => {
-    if (req.path === '/api/saude') return next(); // verificação de saúde fica aberta (não expõe dados)
-    const [tipo, valor] = (req.headers.authorization || '').split(' ');
-    const recebido = tipo === 'Basic' && valor ? Buffer.from(valor, 'base64') : Buffer.alloc(0);
-    if (recebido.length === esperado.length && crypto.timingSafeEqual(recebido, esperado)) return next();
-    res.set('WWW-Authenticate', 'Basic realm="Simulador NF", charset="UTF-8"');
-    res.status(401).send('Login necessário');
-  });
-}
+// Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
+app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
+app.use('/api/auth', auth.rotas);
+app.use('/api', (req, res, next) => {
+  if (req.path === '/saude' || req.path === '/openapi.json') return next(); // abertas (não expõem dados)
+  return auth.exigirLogin(req, res, next);
+});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -46,12 +41,12 @@ app.post('/api/notas', rota(async (req, res) => {
   const nota = normalizarNota(req.body);
   const id = crypto.randomUUID();
   const calc = await calcular(nota, id);
-  const salva = await repo.salvar(id, nota, calc);
+  const salva = await repo.salvar(req.usuario.id, id, nota, calc);
   res.status(201).location(`/api/notas/${id}`).json(salva);
 }));
 
 app.get('/api/notas', rota(async (req, res) => {
-  res.json(await repo.listar({ limite: req.query.limite, pagina: req.query.pagina, tipo: req.query.tipo }));
+  res.json(await repo.listar(req.usuario.id, { limite: req.query.limite, pagina: req.query.pagina, tipo: req.query.tipo }));
 }));
 
 app.get('/api/notas/:id', rota(async (req, res) => {
@@ -65,7 +60,7 @@ app.put('/api/notas/:id', rota(async (req, res) => {
   if (!atual) return;
   const nota = normalizarNota(req.body);
   const calc = await calcular(nota, atual.id);
-  res.json(await repo.salvar(atual.id, nota, calc, true));
+  res.json(await repo.salvar(req.usuario.id, atual.id, nota, calc, true));
 }));
 
 /** Recalcula com os mesmos dados (útil depois de uma atualização das calculadoras). */
@@ -74,12 +69,12 @@ app.post('/api/notas/:id/recalcular', rota(async (req, res) => {
   if (!atual) return;
   const nota = normalizarNota(notaParaEntrada(atual));
   const calc = await calcular(nota, atual.id);
-  res.json(await repo.salvar(atual.id, nota, calc, true));
+  res.json(await repo.salvar(req.usuario.id, atual.id, nota, calc, true));
 }));
 
 app.delete('/api/notas/:id', rota(async (req, res) => {
   if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Nota não encontrada' });
-  const ok = await repo.remover(req.params.id);
+  const ok = await repo.remover(req.usuario.id, req.params.id);
   if (!ok) return res.status(404).json({ erro: 'Nota não encontrada' });
   res.status(204).end();
 }));
@@ -205,6 +200,7 @@ app.use((req, res) => res.status(404).json({ erro: 'Recurso não encontrado' }))
 app.use((err, req, res, next) => {
   if (err instanceof ErroValidacao) return res.status(400).json({ erro: err.message, erros: err.erros });
   if (err instanceof oficiais.ErroOficial) return res.status(err.status === 503 ? 503 : 502).json({ erro: err.message, detalhe: err.corpo });
+  if (err instanceof auth.ErroAcesso) return res.status(err.status).json({ erro: err.message, ...err.extra });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ erro: 'JSON inválido' });
   console.error(err);
   res.status(500).json({ erro: 'Erro interno' });
@@ -217,7 +213,7 @@ function hoje() {
 }
 
 async function carregar(req, res, opcoes) {
-  const nota = UUID.test(req.params.id) ? await repo.buscar(req.params.id, opcoes) : null;
+  const nota = UUID.test(req.params.id) ? await repo.buscar(req.usuario.id, req.params.id, opcoes) : null;
   if (!nota) res.status(404).json({ erro: 'Nota não encontrada' });
   return nota;
 }
