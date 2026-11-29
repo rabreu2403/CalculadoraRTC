@@ -182,6 +182,12 @@ aparelho basta pedir um novo código em **Já tenho conta**.
 * Envio dos emails: Resend (`RESEND_API_KEY` e `EMAIL_REMETENTE`). Sem a chave, fora de produção o
   código aparece no console e já vem preenchido na tela (útil para testar na própria máquina).
 * Notas gravadas antes desta versão não têm dono e deixam de aparecer.
+* **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a tela de
+  acesso mostra **Entrar com o usuário de teste**, que entra sem código por email com
+  `123@abc.com` / senha `123abc` (nome "Roberto Teste", telefone 21980355333). Fica desligado por
+  padrão. Quem souber a senha vê as notas dessa conta, então não grave dados reais nela. Ao apagar
+  o Secret (ou trocar para `false`) e reiniciar, a entrada com senha some e as sessões abertas por
+  ela deixam de valer.
 
 ## Publicar no Replit
 

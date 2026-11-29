@@ -42,6 +42,10 @@ async function buscarPorEmail(mail) {
 }
 
 async function gerarEEnviarCodigo(usuario) {
+  // A conta de teste usa um email fictício: nunca mandamos código para ele.
+  if (usuario.email.toLowerCase() === USUARIO_TESTE.email) {
+    throw new ErroAcesso(400, 'Este email é reservado para o usuário de teste.');
+  }
   const { rows } = await pool.query(
     `SELECT count(*)::int AS hora,
             max(criado_em) AS ultimo
@@ -87,6 +91,14 @@ function lerToken(req) {
 
 async function usuarioDaSessao(token) {
   if (!token || token.length > 200) return null;
+  if (!testeAtivo()) {
+    // Com o usuário de teste desligado, sessões abertas por ele deixam de valer na hora.
+    const { rows } = await pool.query(
+      `SELECT u.* FROM sessao s JOIN usuario u ON u.id = s.usuario_id
+        WHERE s.token_hash=$1 AND s.expira_em > now() AND u.verificado_em IS NOT NULL AND lower(u.email) <> $2`,
+      [sha256(token), USUARIO_TESTE.email]);
+    return rows[0] || null;
+  }
   const { rows } = await pool.query(
     `SELECT u.* FROM sessao s JOIN usuario u ON u.id = s.usuario_id
       WHERE s.token_hash=$1 AND s.expira_em > now() AND u.verificado_em IS NOT NULL`, [sha256(token)]);
@@ -99,6 +111,34 @@ function definirCookie(req, res, token) {
   res.cookie(COOKIE, token, {
     httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', maxAge: VALIDADE_SESSAO_DIAS * 86400e3,
   });
+}
+
+// ---------------------------------------------------------------- Usuário de teste
+// Conta fixa para demonstrações, que entra com email e senha, sem código por email.
+// Só funciona com o Secret USUARIO_TESTE_ATIVO=true; desligado por padrão.
+// Os dados dela ficam isolados como os de qualquer usuário (mas todos que souberem a senha veem as mesmas notas).
+const USUARIO_TESTE = {
+  nome: 'Roberto Teste',
+  email: '123@abc.com',
+  senha: '123abc',
+  telefone: '21980355333',
+};
+const testeAtivo = () => process.env.USUARIO_TESTE_ATIVO === 'true';
+
+function senhaConfere(recebida, esperada) {
+  const a = Buffer.from(sha256(String(recebida || '')));
+  const b = Buffer.from(sha256(esperada));
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function garantirUsuarioTeste() {
+  const t = USUARIO_TESTE;
+  const { rows } = await pool.query(
+    `INSERT INTO usuario (id, nome, email, telefone, verificado_em) VALUES ($1,$2,$3,$4, now())
+     ON CONFLICT (lower(email)) DO UPDATE SET nome=EXCLUDED.nome, telefone=EXCLUDED.telefone,
+       verificado_em=coalesce(usuario.verificado_em, now())
+     RETURNING *`, [crypto.randomUUID(), t.nome, t.email, t.telefone]);
+  return rows[0];
 }
 
 // ---------------------------------------------------------------- Rotas
@@ -157,6 +197,21 @@ rotas.post('/verificar', rota(async (req, res) => {
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
   res.json({ usuario: publico(ativo), token, expiraEmDias: VALIDADE_SESSAO_DIAS });
+}));
+
+/** O que a tela de acesso deve mostrar. */
+rotas.get('/config', (req, res) => res.json({ usuarioTeste: testeAtivo() }));
+
+/** Entrada com senha, aceita somente para o usuário de teste quando USUARIO_TESTE_ATIVO=true. */
+rotas.post('/entrar-senha', rota(async (req, res) => {
+  const mail = String(req.body?.email || '').trim().toLowerCase();
+  const ok = testeAtivo() && mail === USUARIO_TESTE.email && senhaConfere(req.body?.senha, USUARIO_TESTE.senha);
+  if (!ok) throw new ErroAcesso(401, testeAtivo() ? 'Email ou senha incorretos.' : 'Entrada com senha desativada. Use o código por email.');
+  const u = await garantirUsuarioTeste();
+  await pool.query('UPDATE usuario SET ultimo_acesso=now() WHERE id=$1', [u.id]);
+  const token = await criarSessao(u.id);
+  definirCookie(req, res, token);
+  res.json({ usuario: publico(u), token, expiraEmDias: VALIDADE_SESSAO_DIAS });
 }));
 
 rotas.post('/sair', rota(async (req, res) => {

@@ -78,6 +78,7 @@ services:
       VERSOES_ARQUIVO: /estado/versoes.json
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
+      USUARIO_TESTE_ATIVO: ${USUARIO_TESTE_ATIVO:-false}
     ports:
       - "${PORTA_WEB:-3000}:3000"
     volumes:

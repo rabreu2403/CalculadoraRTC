@@ -662,6 +662,59 @@
      }
     }
    }
+  },
+  "/api/auth/entrar-senha": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Entrada com email e senha, só para o usuário de teste (ligado por USUARIO_TESTE_ATIVO=true)",
+    "security": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "senha"
+        ],
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "senha": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ usuario, token, expiraEmDias }"
+     },
+     "401": {
+      "description": "Senha incorreta ou entrada com senha desativada"
+     }
+    }
+   }
+  },
+  "/api/auth/config": {
+   "get": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Indica se o usuário de teste está ligado",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "{ usuarioTeste }"
+     }
+    }
+   }
   }
  },
  "components": {

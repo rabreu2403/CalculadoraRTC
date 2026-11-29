@@ -29,6 +29,16 @@
       </form>
     </div>
 
+    <div id="passo-senha" class="oculto">
+      <form id="form-senha" class="pilha">
+        <label>Email <input name="email" type="email" autocomplete="username" required></label>
+        <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Entrar</button>
+      </form>
+      <div class="acoes acesso-links"><button type="button" class="sec" id="voltar-senha">Entrar com código por email</button></div>
+    </div>
+    <p id="link-teste" class="oculto acesso-teste"><button type="button" class="sec" id="abrir-senha">Entrar com o usuário de teste</button></p>
+
     <div id="passo-codigo" class="oculto">
       <p>Enviamos um código de 6 dígitos para <strong id="email-enviado"></strong>. Ele vale por 15 minutos.</p>
       <form id="form-codigo" class="pilha">
@@ -120,6 +130,36 @@ $('#voltar').addEventListener('click', () => {
   $('#passo-codigo').classList.add('oculto');
   $('#passo-dados').classList.remove('oculto');
   mensagem('');
+});
+
+// Usuário de teste (só aparece quando USUARIO_TESTE_ATIVO=true no servidor)
+const fSenha = $('#form-senha');
+function irPara(destino) {
+  location.href = destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/';
+}
+fetch('/api/auth/config').then((r) => r.json()).then((c) => { if (c.usuarioTeste) $('#link-teste').classList.remove('oculto'); }).catch(() => {});
+$('#abrir-senha').addEventListener('click', () => {
+  $('#passo-dados').classList.add('oculto');
+  $('#passo-codigo').classList.add('oculto');
+  $('#link-teste').classList.add('oculto');
+  $('#passo-senha').classList.remove('oculto');
+  fSenha.email.focus();
+  mensagem('');
+});
+$('#voltar-senha').addEventListener('click', () => {
+  $('#passo-senha').classList.add('oculto');
+  $('#passo-dados').classList.remove('oculto');
+  $('#link-teste').classList.remove('oculto');
+  mensagem('');
+});
+fSenha.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const botao = fSenha.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try {
+    await post('/api/auth/entrar-senha', { email: fSenha.email.value, senha: fSenha.senha.value });
+    irPara(new URLSearchParams(location.search).get('volta'));
+  } catch (e) { mensagem(e.message, 'erro'); } finally { botao.disabled = false; }
 });
 
 // Já logado? Vai direto para o simulador.
