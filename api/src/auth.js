@@ -1,13 +1,15 @@
 'use strict';
 
-// Cadastro e acesso por usuário: nome, email e telefone; o email é confirmado com um código
-// de 6 dígitos enviado por email. Depois disso a pessoa recebe uma sessão (cookie na web ou
-// token "Authorization: Bearer" para quem usa a API) e só enxerga as próprias notas.
+// Cadastro e acesso por usuário: nome, email, telefone e senha; o email é confirmado com um
+// código de 6 dígitos enviado por email. Depois a pessoa entra com email e senha e recebe uma
+// sessão (cookie na web ou token "Authorization: Bearer" na API); só enxerga as próprias notas.
+// "Esqueci minha senha" manda um link por email, como no licitaOK (ver src/senha.js).
 
 const crypto = require('node:crypto');
 const express = require('express');
 const { pool } = require('./repositorio');
 const email = require('./email');
+const senhas = require('./senha');
 
 const COOKIE = 'sessao';
 const VALIDADE_SESSAO_DIAS = 30;
@@ -32,8 +34,12 @@ function validarCadastro(corpo) {
   if (!EMAIL.test(mail) || mail.length > 200) erros.push('Informe um email válido.');
   const digitos = telefone.replace(/\D/g, '');
   if (digitos.length < 10 || digitos.length > 13) erros.push('Informe o telefone com DDD.');
+  const senha = String(corpo?.senha || '');
+  const erroSenha = senhas.erroSenha(senha, mail);
+  if (erroSenha) erros.push(erroSenha);
+  else if (corpo?.senha2 !== undefined && senha !== corpo.senha2) erros.push('As senhas não conferem.');
   if (erros.length) throw new ErroAcesso(400, erros.join(' '), { erros });
-  return { nome, email: mail, telefone };
+  return { nome, email: mail, telefone, senha };
 }
 
 async function buscarPorEmail(mail) {
@@ -146,29 +152,36 @@ async function garantirUsuarioTeste() {
 const rotas = express.Router();
 const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-/** Cadastro: cria a conta (ou atualiza nome/telefone se o email ainda não foi confirmado) e envia o código. */
+/** Cadastro: cria a conta (ou refaz o cadastro se o email ainda não foi confirmado) e envia o código. */
 rotas.post('/cadastro', rota(async (req, res) => {
   const dados = validarCadastro(req.body);
+  if (dados.email === USUARIO_TESTE.email) throw new ErroAcesso(400, 'Este email é reservado para o usuário de teste.');
   let u = await buscarPorEmail(dados.email);
+  if (u?.verificado_em) {
+    throw new ErroAcesso(409, 'Este email já tem conta. Entre com a sua senha ou use "Esqueci minha senha".', { entrar: true });
+  }
+  const hash = await senhas.gerarHash(dados.senha);
   if (!u) {
     const { rows } = await pool.query(
-      `INSERT INTO usuario (id, nome, email, telefone) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (lower(email)) DO NOTHING RETURNING *`, [crypto.randomUUID(), dados.nome, dados.email, dados.telefone]);
+      `INSERT INTO usuario (id, nome, email, telefone, senha_hash) VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (lower(email)) DO NOTHING RETURNING *`, [crypto.randomUUID(), dados.nome, dados.email, dados.telefone, hash]);
     u = rows[0] || await buscarPorEmail(dados.email);
-  } else if (!u.verificado_em) {
-    const { rows } = await pool.query('UPDATE usuario SET nome=$2, telefone=$3 WHERE id=$1 RETURNING *', [u.id, dados.nome, dados.telefone]);
+  } else {
+    const { rows } = await pool.query('UPDATE usuario SET nome=$2, telefone=$3, senha_hash=$4 WHERE id=$1 RETURNING *',
+      [u.id, dados.nome, dados.telefone, hash]);
     u = rows[0];
   }
   const envio = await gerarEEnviarCodigo(u);
   res.status(202).json({ mensagem: `Enviamos um código para ${u.email}.`, email: u.email, ...envio });
 }));
 
-/** Acesso de quem já tem conta: envia um novo código para o email. */
+/** Reenvia o código de confirmação para quem ainda não confirmou o email. */
 rotas.post('/entrar', rota(async (req, res) => {
   const mail = String(req.body?.email || '').trim().toLowerCase();
   if (!EMAIL.test(mail)) throw new ErroAcesso(400, 'Informe um email válido.');
   const u = await buscarPorEmail(mail);
   if (!u) throw new ErroAcesso(404, 'Não encontramos esse email. Faça o cadastro primeiro.', { cadastrar: true });
+  if (u.verificado_em) throw new ErroAcesso(400, 'Este email já foi confirmado. Entre com a sua senha.', { entrar: true });
   const envio = await gerarEEnviarCodigo(u);
   res.status(202).json({ mensagem: `Enviamos um código para ${u.email}.`, email: u.email, ...envio });
 }));
@@ -202,16 +215,138 @@ rotas.post('/verificar', rota(async (req, res) => {
 /** O que a tela de acesso deve mostrar. */
 rotas.get('/config', (req, res) => res.json({ usuarioTeste: testeAtivo() }));
 
-/** Entrada com senha, aceita somente para o usuário de teste quando USUARIO_TESTE_ATIVO=true. */
-rotas.post('/entrar-senha', rota(async (req, res) => {
-  const mail = String(req.body?.email || '').trim().toLowerCase();
-  const ok = testeAtivo() && mail === USUARIO_TESTE.email && senhaConfere(req.body?.senha, USUARIO_TESTE.senha);
-  if (!ok) throw new ErroAcesso(401, testeAtivo() ? 'Email ou senha incorretos.' : 'Entrada com senha desativada. Use o código por email.');
-  const u = await garantirUsuarioTeste();
+// Limites (em memória, como no licitaOK)
+const loginPorIp = senhas.limitador(30, 15 * 60e3);
+const loginPorEmail = senhas.limitador(10, 15 * 60e3);
+const esqueciPorIp = senhas.limitador(20, 60 * 60e3);
+const esqueciPorEmail = senhas.limitador(3, 60 * 60e3);
+const novaSenhaPorIp = senhas.limitador(30, 15 * 60e3);
+
+/** Entrada com email e senha. */
+async function entrarComSenha(req, res) {
+  const mail = String(req.body?.email || '').trim().toLowerCase().slice(0, 200);
+  const senha = String(req.body?.senha || '');
+  if (!loginPorIp(req.ip) || !loginPorEmail(mail)) throw new ErroAcesso(429, 'Muitas tentativas. Aguarde 15 minutos.');
+  let u;
+  if (mail === USUARIO_TESTE.email) {
+    if (!testeAtivo() || !senhaConfere(senha, USUARIO_TESTE.senha)) throw new ErroAcesso(401, 'Email ou senha inválidos.');
+    u = await garantirUsuarioTeste();
+  } else {
+    u = EMAIL.test(mail) ? await buscarPorEmail(mail) : null;
+    const ok = await senhas.confere(senha, u?.senha_hash);
+    if (!u || !ok) throw new ErroAcesso(401, 'Email ou senha inválidos.');
+    if (!u.verificado_em) {
+      const envio = await gerarEEnviarCodigo(u).catch((e) => (e.status === 429 ? {} : Promise.reject(e)));
+      throw new ErroAcesso(403, `Confirme o seu email: enviamos um código para ${u.email}.`, { verificar: true, email: u.email, ...envio });
+    }
+  }
   await pool.query('UPDATE usuario SET ultimo_acesso=now() WHERE id=$1', [u.id]);
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
   res.json({ usuario: publico(u), token, expiraEmDias: VALIDADE_SESSAO_DIAS });
+}
+rotas.post('/login', rota(entrarComSenha));
+rotas.post('/entrar-senha', rota(entrarComSenha)); // nome antigo, mantido para quem já usa
+
+/** Endereço público do app para montar o link do email. */
+function enderecoApp(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
+  const replit = String(process.env.REPLIT_DOMAINS || '').split(',')[0].trim();
+  if (replit) return `https://${replit}`;
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+/** "Esqueci minha senha": a resposta é sempre a mesma, exista ou não a conta. */
+rotas.post('/esqueci', rota(async (req, res) => {
+  const mail = String(req.body?.email || '').trim().toLowerCase().slice(0, 200);
+  if (!esqueciPorIp(req.ip)) throw new ErroAcesso(429, 'Muitas solicitações deste computador. Tente de novo em uma hora.');
+  if (EMAIL.test(mail) && esqueciPorEmail(mail)) {
+    // O trabalho (banco + email) segue em segundo plano para o tempo de resposta não variar.
+    pedirNovaSenha(mail, req.ip, enderecoApp(req)).catch((e) => console.error('[nova senha]', e.message));
+  }
+  res.status(202).json({ mensagem: 'Se o email estiver cadastrado, enviaremos em instantes um link para criar uma nova senha. Confira também a caixa de spam.' });
+}));
+
+async function pedirNovaSenha(mail, ip, base) {
+  await pool.query("DELETE FROM senha_reset WHERE criado_em < now() - interval '2 days'");
+  const u = await buscarPorEmail(mail);
+  if (!u || mail === USUARIO_TESTE.email) return;
+  const { verificador, hash } = senhas.novoVerificador();
+  const cliente = await pool.connect();
+  let id;
+  try {
+    await cliente.query('BEGIN');
+    await cliente.query('UPDATE senha_reset SET usado_em=now() WHERE usuario_id=$1 AND usado_em IS NULL', [u.id]);
+    const { rows: [r] } = await cliente.query(
+      `INSERT INTO senha_reset (usuario_id, token_hash, expira_em, ip)
+       VALUES ($1, $2, now() + make_interval(mins => $3), $4) RETURNING id`, [u.id, hash, senhas.VALIDADE_LINK_MIN, ip]);
+    await cliente.query('COMMIT');
+    id = r.id;
+  } catch (e) {
+    await cliente.query('ROLLBACK');
+    throw e;
+  } finally {
+    cliente.release();
+  }
+  await email.enviarLinkSenha(u.email, u.nome, `${base}/nova-senha.html?t=${id}.${verificador}`, senhas.VALIDADE_LINK_MIN);
+}
+
+/** Confere o link: devolve a linha de senha_reset + email do usuário, ou null. */
+async function buscarLink(t) {
+  const l = senhas.lerLink(t);
+  if (!l) return null;
+  const { rows: [r] } = await pool.query(
+    `SELECT r.id, r.usuario_id, r.token_hash, r.usado_em, r.expira_em > now() AS valido, u.email
+       FROM senha_reset r JOIN usuario u ON u.id = r.usuario_id WHERE r.id = $1`, [l.id]);
+  // Compara sempre (com um hash qualquer quando não existe) para o tempo não revelar se o id existe.
+  const ok = senhas.verificadorConfere(l.verificador, r ? r.token_hash : '0'.repeat(64));
+  if (!r || !ok || r.usado_em || !r.valido) return null;
+  return r;
+}
+
+const LINK_INVALIDO = 'Este link é inválido, já foi usado ou expirou. Peça um novo em "Esqueci minha senha".';
+
+rotas.get('/nova-senha', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const r = await buscarLink(req.query.t);
+  if (!r) throw new ErroAcesso(400, LINK_INVALIDO);
+  res.json({ email: r.email });
+}));
+
+/** Define a nova senha pelo link: uso único, encerra todas as sessões abertas do usuário. */
+rotas.post('/nova-senha', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!novaSenhaPorIp(req.ip)) throw new ErroAcesso(429, 'Muitas tentativas. Aguarde 15 minutos.');
+  const r = await buscarLink(req.body?.t);
+  if (!r) throw new ErroAcesso(400, LINK_INVALIDO);
+  const nova = String(req.body?.nova || '');
+  const erro = senhas.erroSenha(nova, r.email) || (nova !== req.body?.nova2 ? 'As senhas não conferem.' : null);
+  if (erro) throw new ErroAcesso(400, erro);
+  const hash = await senhas.gerarHash(nova);
+  const cliente = await pool.connect();
+  let usou = false;
+  try {
+    await cliente.query('BEGIN');
+    // Uso único: só um pedido consegue marcar o link como usado.
+    const { rowCount } = await cliente.query(
+      'UPDATE senha_reset SET usado_em=now() WHERE id=$1 AND usado_em IS NULL AND expira_em > now()', [r.id]);
+    if (rowCount) {
+      await cliente.query('UPDATE senha_reset SET usado_em=now() WHERE usuario_id=$1 AND usado_em IS NULL', [r.usuario_id]);
+      // Abrir o link do email também confirma o email.
+      await cliente.query('UPDATE usuario SET senha_hash=$2, verificado_em=coalesce(verificado_em, now()) WHERE id=$1', [r.usuario_id, hash]);
+      await cliente.query('DELETE FROM sessao WHERE usuario_id=$1', [r.usuario_id]);
+      usou = true;
+    }
+    await cliente.query('COMMIT');
+  } catch (e) {
+    await cliente.query('ROLLBACK');
+    throw e;
+  } finally {
+    cliente.release();
+  }
+  if (!usou) throw new ErroAcesso(400, LINK_INVALIDO);
+  res.clearCookie(COOKIE, { path: '/' });
+  res.json({ mensagem: 'Senha criada. Entre com a nova senha. Por segurança, as sessões abertas em outros aparelhos foram encerradas.', email: r.email });
 }));
 
 rotas.post('/sair', rota(async (req, res) => {

@@ -42,7 +42,7 @@
     <a href="#como">Como funciona</a>
     <a href="#especialistas">Especialistas SAP</a>
     <a href="#compartilhar">Compartilhar</a>
-    <a class="botao sec" data-entrar="entrar" href="/entrar.html?modo=entrar">Entrar</a>
+    <a class="botao sec" data-entrar="entrar" href="/entrar.html">Entrar</a>
   </nav>
 </header>
 
@@ -53,7 +53,7 @@
     <p class="ini-sub">Monte notas de material (NF-e) e de serviço (NFS-e), veja a memória de cálculo,
       gere XML e DANFSe e confira os valores que o seu SAP calcula. Teste online agora ou automatize os testes pela API.</p>
     <div class="ini-cta">
-      <a class="botao grande" data-entrar="cadastro" href="/entrar.html">Criar conta grátis</a>
+      <a class="botao grande" data-entrar="cadastro" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
       <a class="botao grande sec" href="#especialistas">Falar com um especialista</a>
     </div>
     <ul class="ini-provas">
@@ -88,7 +88,7 @@
         <h3>Teste online</h3>
         <p>Preencha a nota na tela, com itens, NCM/NBS, CST e classificação tributária. O resultado sai na hora, com
           CBS, IBS (UF e município) e IS por item, espelho da nota, XML e DANFSe.</p>
-        <a data-entrar="cadastro" href="/entrar.html">Começar agora →</a>
+        <a data-entrar="cadastro" href="/entrar.html?modo=cadastro">Começar agora →</a>
       </article>
       <article class="cartao">
         <div class="icone" aria-hidden="true">⚙️</div>
@@ -132,7 +132,7 @@
     pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
   <p>SAP é marca registrada da SAP SE na Alemanha e em outros países. A Blend IT não é afiliada à SAP SE nem à Receita
     Federal, e o uso dos nomes aqui serve apenas para identificar as tecnologias envolvidas.</p>
-  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/entrar.html?modo=entrar">Entrar</a></p>
+  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/entrar.html">Entrar</a></p>
 </footer>
 
 <script>
@@ -164,7 +164,7 @@
   const volta = q.get('volta');
   document.querySelectorAll('[data-entrar]').forEach((a) => {
     const p = new URLSearchParams();
-    if (a.dataset.entrar === 'entrar') p.set('modo', 'entrar');
+    if (a.dataset.entrar === 'cadastro') p.set('modo', 'cadastro');
     if (volta && volta.startsWith('/') && !volta.startsWith('//')) p.set('volta', volta);
     a.href = `/entrar.html${p.toString() ? `?${p}` : ''}`;
   });

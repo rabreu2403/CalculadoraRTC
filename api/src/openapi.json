@@ -3,7 +3,7 @@
  "info": {
   "title": "Simulador de Nota Fiscal — CBS/IBS",
   "version": "1.0.0",
-  "description": "Simula NF-e (material) e NFS-e (serviço) com N itens usando as calculadoras oficiais da Receita Federal (calculadora-rtc-regime-regular, calculadora-rtc-simples-nacional e calculadora-rtc-gerador-danfse). Sem validade fiscal.\n\nAcesso: cadastre-se em POST /api/auth/cadastro, confirme o código recebido por email em POST /api/auth/verificar e use o token devolvido em \"Authorization: Bearer <token>\". Cada usuário só vê as próprias notas."
+  "description": "Simula NF-e (material) e NFS-e (serviço) com N itens usando as calculadoras oficiais da Receita Federal (calculadora-rtc-regime-regular, calculadora-rtc-simples-nacional e calculadora-rtc-gerador-danfse). Sem validade fiscal.\n\nAcesso: cadastre-se em POST /api/auth/cadastro, confirme o código recebido por email em POST /api/auth/verificar; depois entre em POST /api/auth/login e use o token devolvido em \"Authorization: Bearer <token>\". Cada usuário só vê as próprias notas."
  },
  "paths": {
   "/api/auth/cadastro": {
@@ -11,7 +11,7 @@
     "tags": [
      "Acesso"
     ],
-    "summary": "Cria a conta (nome, email, telefone) e envia um código de 6 dígitos por email",
+    "summary": "Cria a conta (nome, email, telefone, senha) e envia um código de 6 dígitos para confirmar o email",
     "security": [],
     "requestBody": {
      "required": true,
@@ -22,7 +22,8 @@
         "required": [
          "nome",
          "email",
-         "telefone"
+         "telefone",
+         "senha"
         ],
         "properties": {
          "nome": {
@@ -32,6 +33,12 @@
           "type": "string"
          },
          "telefone": {
+          "type": "string"
+         },
+         "senha": {
+          "type": "string"
+         },
+         "senha2": {
           "type": "string"
          }
         }
@@ -48,6 +55,157 @@
      },
      "429": {
       "description": "Muitos pedidos"
+     },
+     "409": {
+      "description": "Email já tem conta confirmada"
+     }
+    }
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Entra com email e senha e devolve o token de acesso (e o cookie da web)",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "{ usuario, token, expiraEmDias }"
+     },
+     "401": {
+      "description": "Email ou senha inválidos"
+     },
+     "403": {
+      "description": "Email ainda não confirmado: um código foi enviado"
+     },
+     "429": {
+      "description": "Muitas tentativas"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email",
+         "senha"
+        ],
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "senha": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/esqueci": {
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Esqueci minha senha: envia um link por email (resposta sempre igual)",
+    "security": [],
+    "responses": {
+     "202": {
+      "description": "Pedido recebido"
+     },
+     "429": {
+      "description": "Muitos pedidos"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "email"
+        ],
+        "properties": {
+         "email": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/nova-senha": {
+   "get": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Confere o link de nova senha",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "{ email }"
+     },
+     "400": {
+      "description": "Link inválido, usado ou expirado"
+     }
+    },
+    "parameters": [
+     {
+      "name": "t",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "Acesso"
+    ],
+    "summary": "Define a nova senha pelo link e encerra as sessões abertas",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Senha criada"
+     },
+     "400": {
+      "description": "Link inválido ou senha fraca"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "t",
+         "nova",
+         "nova2"
+        ],
+        "properties": {
+         "t": {
+          "type": "string"
+         },
+         "nova": {
+          "type": "string"
+         },
+         "nova2": {
+          "type": "string"
+         }
+        }
+       }
+      }
      }
     }
    }
@@ -57,7 +215,7 @@
     "tags": [
      "Acesso"
     ],
-    "summary": "Envia um novo código para quem já tem conta",
+    "summary": "Reenvia o código de confirmação (só para email ainda não confirmado)",
     "security": [],
     "requestBody": {
      "required": true,
@@ -190,7 +348,8 @@
        "application/json": {}
       }
      }
-    }
+    },
+    "description": "Opcional: \"origem\": { \"xml\": \"<XML de NF-e/NFS-e>\", \"danfe\": {valores de /api/importar/danfe} } — a resposta traz \"comparacao\" (divergências entre as tags do XML, o cálculo e o DANFE); em /api/notas o XML e o DANFE ficam guardados na nota."
    }
   },
   "/api/notas": {
@@ -219,7 +378,8 @@
        "application/json": {}
       }
      }
-    }
+    },
+    "description": "Opcional: \"origem\": { \"xml\": \"<XML de NF-e/NFS-e>\", \"danfe\": {valores de /api/importar/danfe} } — a resposta traz \"comparacao\" (divergências entre as tags do XML, o cálculo e o DANFE); em /api/notas o XML e o DANFE ficam guardados na nota."
    },
    "get": {
     "summary": "Lista notas",
@@ -668,7 +828,7 @@
     "tags": [
      "Acesso"
     ],
-    "summary": "Entrada com email e senha, só para o usuário de teste (ligado por USUARIO_TESTE_ATIVO=true)",
+    "summary": "Igual a /api/auth/login (nome antigo)",
     "security": [],
     "requestBody": {
      "required": true,
@@ -712,6 +872,278 @@
     "responses": {
      "200": {
       "description": "{ usuarioTeste }"
+     }
+    }
+   }
+  },
+  "/api/importar/xml": {
+   "post": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Lê um XML de NF-e (com grupos IBSCBS) ou NFS-e nacional. Devolve a nota no formato de /api/simular (\"nota\"), os valores de cada tag (\"documento\") e avisos. Não grava nada.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ nota, documento, avisos }"
+     },
+     "400": {
+      "description": "Arquivo inválido"
+     },
+     "422": {
+      "description": "XML não reconhecido"
+     }
+    }
+   }
+  },
+  "/api/importar/danfe": {
+   "post": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Lê o PDF de um DANFE/DANFSe (melhor esforço: texto do PDF, sem OCR). Não grava nada.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/pdf": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe }: campos encontrados, origem de cada um e avisos"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/divergencias": {
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Compara nota (XML importado), espelho (cálculo) e DANFE importado. Cada linha traz o valor em cada fonte e a situação (igual | divergente | incompleto).",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "{ fontes, resumo, totais[], itens[], avisos }"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/xml-origem": {
+   "put": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Anexa (ou troca) o XML de origem da nota",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ documento, avisos, comparacao }"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Baixa o XML importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "XML",
+      "content": {
+       "application/xml": {}
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Remove o XML importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removido"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/danfe-externo": {
+   "put": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Anexa (ou troca) o PDF do DANFE/DANFSe externo e lê os valores. Cabeçalho opcional X-Nome-Arquivo.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/pdf": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe, comparacao }"
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Corrige à mão valores lidos do DANFE: { \"correcoes\": { \"totais.cbs\": 12.34, \"aliquotas.cbs\": 8.8, \"emitente.doc\": \"...\" } } (null apaga)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ danfe, comparacao }"
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "PDF do DANFE importado (?download para baixar)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {}
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "Documentos externos"
+    ],
+    "summary": "Remove o DANFE importado",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Removido"
      }
     }
    }

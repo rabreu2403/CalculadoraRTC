@@ -62,6 +62,23 @@ Para parar: `docker compose down` (as notas continuam salvas no volume `pgdados`
 4. Em **Notas salvas** você reabre, recalcula, exclui, imprime o espelho e baixa o **DANFSe oficial (PDF)** das notas de serviço.
 5. Em **Sistema** você vê as versões em uso e o histórico do agente de atualização.
 
+### Importar XML e DANFE de outro sistema e comparar
+
+* **Utilizar dados de XML** (tela Nova nota): carrega um XML de **NF-e** (com os grupos `IBSCBS` da Reforma)
+  ou de **NFS-e nacional** gerado em outro ambiente e preenche a tela (operação, emitente, destinatário, itens,
+  CST/cClassTrib, alíquotas). Ao simular ou salvar, o resultado mostra no final as **divergências entre as tags
+  do XML** (`vBC`, `pCBS`, `vCBS`, `vIBSUF`, `vIBSMun`, `vIBS`, `vIS`, CST, cClassTrib, totais `IBSCBSTot`)
+  e o que a calculadora oficial calculou (diferença de até R$ 0,01 conta como igual).
+* **Importar DANFE (PDF)**: lê o DANFE/DANFSe criado fora do simulador. A leitura é de **melhor esforço**:
+  usa o texto do PDF (sem OCR) e procura cada valor pelo rótulo impresso acima dele. No DANFSe oficial da
+  Receita todos os campos de CBS/IBS são lidos; em DANFE de NF-e o layout varia por emissor, então confira
+  e corrija os valores em "conferir / corrigir". PDF escaneado (imagem) não tem texto: digite os valores.
+* **Mostrar divergências** e **Comparar lado a lado**: aparecem quando há XML e/ou DANFE importado e põem
+  nota (XML) × espelho (cálculo) × DANFE lado a lado, destacando os campos que não batem. Em uma nota
+  salva, a página `/notas/{id}/comparar` (link "comparar" em Notas salvas) permite importar ou trocar o
+  XML e o DANFE depois, salvar correções dos valores do DANFE e baixar os arquivos importados.
+* O XML e o PDF importados ficam gravados **na própria nota**, visíveis só para quem é dono dela.
+
 ### Sobre as alíquotas
 
 * **2026**: a calculadora aplica as alíquotas oficiais de teste (CBS 0,9% e IBS 0,1%) e não aceita outras.
@@ -171,23 +188,30 @@ backup diário do banco em `/root/backups` (14 dias) e mostra endereço, usuári
 
 ## Cadastro e privacidade dos dados
 
-Quem abre o simulador faz um cadastro rápido (nome, email e telefone) e confirma o email com um
-código de 6 dígitos. Depois disso entra direto pelo navegador por 30 dias; para voltar em outro
-aparelho basta pedir um novo código em **Já tenho conta**.
+Quem abre o simulador cria uma conta (nome, email, telefone e senha) e confirma o email com um
+código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dias no navegador.
 
+* **Esqueci minha senha** (igual ao licitaOK): na tela de login a pessoa pede um link por email, que
+  vale 30 minutos e uma única vez. A resposta é sempre a mesma, exista ou não a conta; só o hash do
+  link fica no banco; pedir de novo invalida os links anteriores; ao criar a nova senha todas as
+  sessões abertas daquele usuário são encerradas. Limites: 3 pedidos por hora por email e 20 por
+  hora por IP. O link usa `APP_URL` (ex.: `https://simulador.blendit-usa.com`); sem ele, usa o
+  domínio do Replit (`REPLIT_DOMAINS`).
+* Senha: pelo menos 10 caracteres, com 3 destes: minúscula, maiúscula, número e símbolo. Guardada
+  com scrypt. Tentativas de login: 10 por email e 30 por IP a cada 15 minutos.
+* Contas criadas antes de existir senha entram por **Esqueci minha senha** para criar a primeira.
 * Cada usuário vê **somente as notas que ele mesmo criou**; as notas de outras pessoas ou empresas
   não aparecem na lista nem podem ser abertas, recalculadas ou apagadas (a API responde 404).
-* Para usar a API, faça o mesmo fluxo por `POST /api/auth/cadastro` (ou `/api/auth/entrar`) e
-  `POST /api/auth/verificar`, e envie o token recebido em `Authorization: Bearer <token>`.
+* Para usar a API: `POST /api/auth/login` com `{"email","senha"}` devolve um token; envie-o em
+  `Authorization: Bearer <token>`.
 * Envio dos emails: Resend (`RESEND_API_KEY` e `EMAIL_REMETENTE`). Sem a chave, fora de produção o
-  código aparece no console e já vem preenchido na tela (útil para testar na própria máquina).
-* Notas gravadas antes desta versão não têm dono e deixam de aparecer.
-* **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a tela de
-  acesso mostra **Entrar com o usuário de teste**, que entra sem código por email com
-  `123@abc.com` / senha `123abc` (nome "Roberto Teste", telefone 21980355333). Fica desligado por
-  padrão. Quem souber a senha vê as notas dessa conta, então não grave dados reais nela. Ao apagar
-  o Secret (ou trocar para `false`) e reiniciar, a entrada com senha some e as sessões abertas por
-  ela deixam de valer.
+  código e o link aparecem no console (útil para testar na própria máquina).
+* Notas gravadas antes do cadastro por usuário não têm dono e não aparecem.
+* **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a conta
+  `123@abc.com` / senha `123abc` (nome "Roberto Teste", telefone 21980355333) entra pelo login
+  normal, sem código por email. Fica desligado por padrão. Quem souber a senha vê as notas dessa
+  conta, então não grave dados reais nela. Ao apagar o Secret (ou trocar para `false`) e reiniciar,
+  ela deixa de entrar e as sessões abertas por ela deixam de valer.
 
 ## Página de divulgação (/inicio)
 
