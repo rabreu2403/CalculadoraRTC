@@ -458,6 +458,7 @@ rotasConta.post('/apagar-dados', rota(async (req, res) => {
 
 const rotasAdmin = express.Router();
 rotasAdmin.use((req, res, next) => (req.usuario.admin ? next() : res.status(403).json({ erro: 'Somente o administrador.' })));
+// A conta fixa de teste (123@abc.com) não aparece no painel: nem na lista, nem nos contadores, nem no CSV.
 rotasAdmin.get('/usuarios', rota(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { rows } = await pool.query(
@@ -465,7 +466,8 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
        FROM usuario u
        LEFT JOIN (SELECT usuario_id, count(*) AS notas, max(atualizada_em) AS ultima_nota FROM nota GROUP BY usuario_id) n
          ON n.usuario_id = u.id
-      ORDER BY u.criado_em DESC`);
+      WHERE lower(u.email) <> $1
+      ORDER BY u.criado_em DESC`, [USUARIO_TESTE.email]);
   res.json(rows.map((u) => ({
     id: u.id,
     empresa: empresaDoEmail(u.email),
@@ -475,7 +477,6 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
     criadoEm: u.criado_em,
     verificadoEm: u.verificado_em,
     admin: ehAdmin(u),
-    teste: String(u.email).toLowerCase() === USUARIO_TESTE.email,
     ultimoLogin: u.ultimo_acesso,
     totalLogins: u.total_logins,
     // A última atividade é a mais recente entre o login, o uso da tela e a última nota alterada.
@@ -508,6 +509,7 @@ rotasAdmin.post('/usuarios/:id/excluir', rota(async (req, res) => {
   if (!ok) throw new ErroAcesso(401, 'Senha incorreta. Nada foi excluído.');
   const { rows: [alvo] } = await pool.query('SELECT * FROM usuario WHERE id=$1', [id]);
   if (!alvo) throw new ErroAcesso(404, 'Usuário não encontrado.');
+  if (String(alvo.email).toLowerCase() === USUARIO_TESTE.email) throw new ErroAcesso(400, 'A conta de teste não pode ser excluída por aqui.');
   if (ehAdmin(alvo)) throw new ErroAcesso(400, 'Este usuário é administrador. Tire o email dele do Secret ADMIN_EMAIL antes de excluir.');
   const { rows: [{ notas }] } = await pool.query('SELECT count(*)::int AS notas FROM nota WHERE usuario_id=$1', [id]);
   await pool.query('DELETE FROM usuario WHERE id=$1', [id]);

@@ -262,7 +262,7 @@ O painel **Usuários** mostra a empresa (tirada do domínio do email; Gmail, Hot
 simulações, recálculos, importações (XML, DANFE e criação em massa) e documentos gerados (XML, DANFE, DANFSe).
 Os contadores ficam na própria conta (`db/006_painel_admin.sql`), então continuam valendo depois que o usuário
 apaga as notas; começam a contar a partir desta versão. Tem busca, filtros (ativos, sem aceite do termo, email
-não confirmado) e exportação em CSV. O botão **excluir** de cada linha apaga a conta e todos os dados dela
+não confirmado) e exportação em CSV. A conta fixa de teste (123@abc.com) não aparece no painel. O botão **excluir** de cada linha apaga a conta e todos os dados dela
 (notas, sessões, códigos); o administrador confirma com a própria senha e não pode excluir a si mesmo nem outro
 administrador. Rota: `GET /api/admin/usuarios`.
 
