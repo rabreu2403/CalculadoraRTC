@@ -63,7 +63,9 @@ function usuariosVisiveis() {
   const busca = $('#usuarios-busca').value.trim().toLowerCase();
   const filtro = $('#usuarios-filtro').value;
   return usuarios.filter((u) => {
-    if (busca && ![u.nome, u.email, u.telefone].some((v) => String(v || '').toLowerCase().includes(busca))) return false;
+    if (busca && ![u.empresa?.nome, u.nome, u.email, u.telefone].some((v) => String(v || '').toLowerCase().includes(busca))) return false;
+    if (filtro === 'corporativos') return u.empresa?.corporativo;
+    if (filtro === 'pf') return !u.empresa?.corporativo;
     if (filtro === 'ativos7') return ativoEm(u, 7);
     if (filtro === 'ativos30') return ativoEm(u, 30);
     if (filtro === 'termo') return Boolean(u.termo);
@@ -78,6 +80,7 @@ function mostrarUsuarios() {
   const soma = (k) => usuarios.reduce((t, u) => t + (u.uso[k] || 0), 0);
   const resumo = [
     ['Usuários', usuarios.length, true],
+    ['Empresas', new Set(usuarios.filter((u) => u.empresa?.corporativo).map((u) => u.empresa.nome)).size],
     ['Email confirmado', confirmados.length],
     ['Aceitaram o termo', usuarios.filter((u) => u.termo).length],
     ['Ativos em 7 dias', usuarios.filter((u) => ativoEm(u, 7)).length],
@@ -91,6 +94,8 @@ function mostrarUsuarios() {
   const lista = usuariosVisiveis();
   const num = (v) => `<td class="v">${Number(v || 0).toLocaleString('pt-BR')}</td>`;
   $('#lista-usuarios').innerHTML = lista.map((u) => `<tr>
+    <td class="sem-quebra">${u.empresa?.corporativo
+    ? `<strong title="${esc(u.empresa.dominio)}">${esc(u.empresa.nome)}</strong>` : `<span class="suave">${esc(u.empresa?.nome || '')}</span>`}</td>
     <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}${u.teste ? ' <span class="selo alerta">teste</span>' : ''}</td>
     <td><a href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.verificadoEm ? '' : '<br><span class="selo alerta">email não confirmado</span>'}</td>
     <td class="sem-quebra">${esc(u.telefone)}</td>
@@ -103,7 +108,7 @@ function mostrarUsuarios() {
     <td class="sem-quebra">${u.ultimaAtividade ? `${dataHora(u.ultimaAtividade)}<br><small class="suave">${quandoRelativo(u.ultimaAtividade)}</small>` : '—'}</td>
     ${num(u.uso.notasAtuais)}${num(u.uso.notasCriadas)}${num(u.uso.simulacoes)}${num(u.uso.recalculos)}${num(u.uso.importacoes)}${num(u.uso.documentos)}
     <td>${u.uso.notasAtuais ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('')
-    || '<tr><td colspan="15" class="ajuda">Nenhum usuário encontrado.</td></tr>';
+    || '<tr><td colspan="16" class="ajuda">Nenhum usuário encontrado.</td></tr>';
   $('#usuarios-contagem').textContent = lista.length === usuarios.length
     ? `${usuarios.length} usuário(s).` : `Mostrando ${lista.length} de ${usuarios.length} usuário(s).`;
 }
@@ -114,7 +119,7 @@ async function carregarUsuarios() {
     usuarios = await api('/api/admin/usuarios');
     mostrarUsuarios();
   } catch (e) {
-    $('#lista-usuarios').innerHTML = `<tr><td colspan="15" class="erro-txt">${esc(e.message)}</td></tr>`;
+    $('#lista-usuarios').innerHTML = `<tr><td colspan="16" class="erro-txt">${esc(e.message)}</td></tr>`;
   }
 }
 $('#usuarios-busca').addEventListener('input', mostrarUsuarios);
@@ -122,9 +127,9 @@ $('#usuarios-filtro').addEventListener('change', mostrarUsuarios);
 $('#usuarios-atualizar').addEventListener('click', carregarUsuarios);
 $('#usuarios-csv').addEventListener('click', () => {
   const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const cab = ['Nome', 'Email', 'Telefone', 'Criado em', 'Email confirmado em', 'Último login', 'Logins', 'Última atividade',
+  const cab = ['Empresa', 'Domínio', 'Nome', 'Email', 'Telefone', 'Criado em', 'Email confirmado em', 'Último login', 'Logins', 'Última atividade',
     'Notas agora', 'Notas criadas', 'Simulações', 'Recálculos', 'Importações', 'Documentos', 'Termo aceito em', 'Versão do termo'];
-  const linhas = usuariosVisiveis().map((u) => [u.nome, u.email, u.telefone, dataHora(u.criadoEm), dataHora(u.verificadoEm),
+  const linhas = usuariosVisiveis().map((u) => [u.empresa?.nome, u.empresa?.corporativo ? u.empresa.dominio : '', u.nome, u.email, u.telefone, dataHora(u.criadoEm), dataHora(u.verificadoEm),
     dataHora(u.ultimoLogin), u.totalLogins, dataHora(u.ultimaAtividade), u.uso.notasAtuais, u.uso.notasCriadas, u.uso.simulacoes,
     u.uso.recalculos, u.uso.importacoes, u.uso.documentos, u.termo ? dataHora(u.termo.aceitoEm) : 'Não registrado', u.termo?.versao || '']);
   const csv = `﻿${[cab, ...linhas].map((l) => l.map(cel).join(';')).join('\r\n')}`;

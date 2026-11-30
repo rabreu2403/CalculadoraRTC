@@ -12,6 +12,7 @@ const email = require('./email');
 const senhas = require('./senha');
 const limpeza = require('./limpeza');
 const uso = require('./uso');
+const { empresaDoEmail, compararUsuarios } = require('./empresa');
 
 // Termo de uso aceito no cadastro. O texto está em public/termo-de-uso.html (meta "termo-versao");
 // ao mudar o texto, aumente a versão lá e aqui. O cadastro só passa com a versão atual.
@@ -467,6 +468,7 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
       ORDER BY u.criado_em DESC`);
   res.json(rows.map((u) => ({
     id: u.id,
+    empresa: empresaDoEmail(u.email),
     nome: u.nome,
     email: u.email,
     telefone: u.telefone,
@@ -489,7 +491,7 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
       documentos: u.uso_documentos,
     },
     limpeza: { diaria: Boolean(u.apagar_diariamente), aoSair: Boolean(u.apagar_ao_sair), ultimaExclusao: u.dados_apagados_em },
-  })));
+  })).sort(compararUsuarios));
 }));
 
 module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, emailsAdmin, ehAdmin };

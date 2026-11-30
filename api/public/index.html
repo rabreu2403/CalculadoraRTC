@@ -208,9 +208,11 @@
       </div>
       <div class="totais" id="usuarios-resumo"></div>
       <div class="filtros-usuarios">
-        <input type="search" id="usuarios-busca" placeholder="Buscar por nome, email ou telefone" aria-label="Buscar usuário">
+        <input type="search" id="usuarios-busca" placeholder="Buscar por empresa, nome, email ou telefone" aria-label="Buscar usuário">
         <select id="usuarios-filtro" aria-label="Filtrar usuários">
           <option value="">Todos</option>
+          <option value="corporativos">Só empresas (email corporativo)</option>
+          <option value="pf">Só Pessoa Física</option>
           <option value="ativos7">Ativos nos últimos 7 dias</option>
           <option value="ativos30">Ativos nos últimos 30 dias</option>
           <option value="termo">Aceitaram o termo de uso</option>
@@ -223,7 +225,7 @@
         aparecem como “Não registrado”.</p>
       <div class="tabela-rolagem"><table class="lista tabela-usuarios">
         <thead><tr>
-          <th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Termo de uso</th><th>Último login</th><th class="direita">Logins</th>
+          <th>Empresa</th><th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Termo de uso</th><th>Último login</th><th class="direita">Logins</th>
           <th>Última atividade</th><th class="direita">Notas agora</th><th class="direita">Notas criadas</th>
           <th class="direita">Simulações</th><th class="direita">Recálculos</th><th class="direita">Importações</th>
           <th class="direita">Documentos</th><th></th>
