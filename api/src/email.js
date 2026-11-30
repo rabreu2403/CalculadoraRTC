@@ -1,16 +1,25 @@
 'use strict';
 
-// Envio pelo Resend (https://resend.com): defina RESEND_API_KEY e EMAIL_REMETENTE nos Secrets.
-// EMAIL_REMETENTE precisa ser de um domínio verificado no Resend (padrão: "Blend IT <nao-responda@blendit-usa.com>").
-// Sem RESEND_API_KEY, fora de produção o código aparece no console (modo de desenvolvimento).
+// Dois provedores, configurados nos Secrets:
+// * SMTP (ex.: Gmail com senha de app): SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS. Tem prioridade.
+// * Resend (https://resend.com): RESEND_API_KEY.
+// EMAIL_REMETENTE é o "De:". No Gmail, use o próprio endereço (ex.: "Blend IT <voce@gmail.com>");
+// no Resend, um endereço de domínio verificado (padrão: "Blend IT <nao-responda@blendit-usa.com>").
+// Sem nenhum dos dois, fora de produção o código aparece no console (modo de desenvolvimento).
 
 const env = process.env;
 
 function provedor() {
-  return env.RESEND_API_KEY ? 'resend' : null;
+  if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS) return 'smtp';
+  if (env.RESEND_API_KEY) return 'resend';
+  return null;
 }
 
-const remetente = () => env.EMAIL_REMETENTE || 'Blend IT <nao-responda@blendit-usa.com>';
+function remetente() {
+  if (env.EMAIL_REMETENTE) return env.EMAIL_REMETENTE;
+  if (provedor() === 'smtp' && env.SMTP_USER.includes('@')) return `Blend IT <${env.SMTP_USER}>`;
+  return 'Blend IT <nao-responda@blendit-usa.com>';
+}
 
 async function enviarResend(msg) {
   const r = await fetch('https://api.resend.com/emails', {
@@ -22,6 +31,41 @@ async function enviarResend(msg) {
   if (!r.ok) throw new Error(`Resend respondeu ${r.status}: ${await r.text()}`);
 }
 
+let transporte = null;
+function transporteSmtp() {
+  if (!transporte) {
+    const porta = Number(env.SMTP_PORT) || 465;
+    transporte = require('nodemailer').createTransport({
+      host: env.SMTP_HOST,
+      port: porta,
+      secure: porta === 465, // 465 = TLS direto; 587 = STARTTLS
+      auth: { user: env.SMTP_USER, pass: String(env.SMTP_PASS).replace(/\s+/g, '') }, // senha de app do Google vem com espaços
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 20000,
+    });
+  }
+  return transporte;
+}
+
+async function enviarSmtp(msg) {
+  try {
+    await transporteSmtp().sendMail({ from: remetente(), to: msg.to, subject: msg.subject, text: msg.text, html: msg.html });
+  } catch (e) {
+    throw new Error(`SMTP (${env.SMTP_HOST}) falhou: ${e.message}`);
+  }
+}
+
+/** Envia pelo provedor configurado. Devolve false se não houver provedor. */
+async function enviar(msg) {
+  const p = provedor();
+  if (p === 'smtp') { await enviarSmtp(msg); return true; }
+  if (p === 'resend') { await enviarResend(msg); return true; }
+  return false;
+}
+
+const SEM_PROVEDOR = 'Envio de email não configurado. Defina SMTP_HOST, SMTP_USER e SMTP_PASS (ou RESEND_API_KEY) nos Secrets.';
+
 /** Envia o código. Devolve { enviado: true } ou, em desenvolvimento sem provedor, { codigoDev }. */
 async function enviarCodigo(para, nome, codigo) {
   const assunto = `${codigo} é o seu código de acesso ao Simulador de Nota Fiscal`;
@@ -32,10 +76,9 @@ async function enviarCodigo(para, nome, codigo) {
     + '<p>Ele vale por 15 minutos. Se você não pediu este código, ignore este email.</p>'
     + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>';
   const msg = { to: para, subject: assunto, text: texto, html };
-  const p = provedor();
-  if (p === 'resend') { await enviarResend(msg); return { enviado: true }; }
+  if (await enviar(msg)) return { enviado: true };
   if (env.NODE_ENV === 'production') {
-    const e = new Error('Envio de email não configurado. Defina RESEND_API_KEY e EMAIL_REMETENTE nos Secrets.');
+    const e = new Error(SEM_PROVEDOR);
     e.semProvedor = true;
     throw e;
   }
@@ -57,8 +100,8 @@ async function enviarLinkSenha(para, nome, link, validadeMin) {
       + '<p style="color:#777">Se não foi você, ignore este email: sua senha atual continua valendo.</p>'
       + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
   };
-  if (provedor() === 'resend') return enviarResend(msg);
-  if (env.NODE_ENV === 'production') throw new Error('Envio de email não configurado (RESEND_API_KEY).');
+  if (await enviar(msg)) return;
+  if (env.NODE_ENV === 'production') throw new Error(SEM_PROVEDOR);
   console.log(`[email de desenvolvimento] para ${para}: link para nova senha ${link}`);
 }
 
