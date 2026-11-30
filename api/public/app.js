@@ -42,16 +42,98 @@ async function carregarConta() {
 }
 
 // ------------------------------------------------------------------ Usuários (administrador)
-const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
+const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—');
+const DIA = 86400e3;
+const ativoEm = (u, dias) => u.ultimaAtividade && Date.now() - new Date(u.ultimaAtividade).getTime() <= dias * DIA;
 let usuarioFiltrado = null;
+let usuarios = [];
+
+function quandoRelativo(d) {
+  if (!d) return '';
+  const min = Math.round((Date.now() - new Date(d).getTime()) / 60e3);
+  if (min < 2) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const dias = Math.round(h / 24);
+  return dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+
+function usuariosVisiveis() {
+  const busca = $('#usuarios-busca').value.trim().toLowerCase();
+  const filtro = $('#usuarios-filtro').value;
+  return usuarios.filter((u) => {
+    if (busca && ![u.nome, u.email, u.telefone].some((v) => String(v || '').toLowerCase().includes(busca))) return false;
+    if (filtro === 'ativos7') return ativoEm(u, 7);
+    if (filtro === 'ativos30') return ativoEm(u, 30);
+    if (filtro === 'termo') return Boolean(u.termo);
+    if (filtro === 'semtermo') return !u.termo;
+    if (filtro === 'naoconfirmado') return !u.verificadoEm;
+    return true;
+  });
+}
+
+function mostrarUsuarios() {
+  const confirmados = usuarios.filter((u) => u.verificadoEm);
+  const soma = (k) => usuarios.reduce((t, u) => t + (u.uso[k] || 0), 0);
+  const resumo = [
+    ['Usuários', usuarios.length, true],
+    ['Email confirmado', confirmados.length],
+    ['Aceitaram o termo', usuarios.filter((u) => u.termo).length],
+    ['Ativos em 7 dias', usuarios.filter((u) => ativoEm(u, 7)).length],
+    ['Ativos em 30 dias', usuarios.filter((u) => ativoEm(u, 30)).length],
+    ['Notas criadas', soma('notasCriadas')],
+    ['Simulações', soma('simulacoes')],
+  ];
+  $('#usuarios-resumo').innerHTML = resumo.map(([n, v, d]) =>
+    `<div class="total${d ? ' destaque' : ''}"><span>${n}</span><strong>${Number(v).toLocaleString('pt-BR')}</strong></div>`).join('');
+
+  const lista = usuariosVisiveis();
+  const num = (v) => `<td class="v">${Number(v || 0).toLocaleString('pt-BR')}</td>`;
+  $('#lista-usuarios').innerHTML = lista.map((u) => `<tr>
+    <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}${u.teste ? ' <span class="selo alerta">teste</span>' : ''}</td>
+    <td><a href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.verificadoEm ? '' : '<br><span class="selo alerta">email não confirmado</span>'}</td>
+    <td class="sem-quebra">${esc(u.telefone)}</td>
+    <td class="sem-quebra">${dataHora(u.criadoEm)}</td>
+    <td class="sem-quebra">${u.termo
+    ? `<span class="selo ok" title="Versão ${esc(u.termo.versao)}${u.termo.ip ? ` · IP ${esc(u.termo.ip)}` : ''}">aceito</span><br><small>${dataHora(u.termo.aceitoEm)}</small>`
+    : '<span class="selo">não registrado</span>'}</td>
+    <td class="sem-quebra">${dataHora(u.ultimoLogin)}</td>
+    ${num(u.totalLogins)}
+    <td class="sem-quebra">${u.ultimaAtividade ? `${dataHora(u.ultimaAtividade)}<br><small class="suave">${quandoRelativo(u.ultimaAtividade)}</small>` : '—'}</td>
+    ${num(u.uso.notasAtuais)}${num(u.uso.notasCriadas)}${num(u.uso.simulacoes)}${num(u.uso.recalculos)}${num(u.uso.importacoes)}${num(u.uso.documentos)}
+    <td>${u.uso.notasAtuais ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('')
+    || '<tr><td colspan="15" class="ajuda">Nenhum usuário encontrado.</td></tr>';
+  $('#usuarios-contagem').textContent = lista.length === usuarios.length
+    ? `${usuarios.length} usuário(s).` : `Mostrando ${lista.length} de ${usuarios.length} usuário(s).`;
+}
+
 async function carregarUsuarios() {
   if (!eu.admin) return;
-  const us = await api('/api/admin/usuarios').catch(() => []);
-  $('#lista-usuarios').innerHTML = us.map((u) => `<tr>
-    <td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(u.telefone)}</td><td>${dataHora(u.criadoEm)}</td>
-    <td>${dataHora(u.ultimoAcesso)}</td><td>${u.notas}</td>
-    <td>${u.notas ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('');
+  try {
+    usuarios = await api('/api/admin/usuarios');
+    mostrarUsuarios();
+  } catch (e) {
+    $('#lista-usuarios').innerHTML = `<tr><td colspan="15" class="erro-txt">${esc(e.message)}</td></tr>`;
+  }
 }
+$('#usuarios-busca').addEventListener('input', mostrarUsuarios);
+$('#usuarios-filtro').addEventListener('change', mostrarUsuarios);
+$('#usuarios-atualizar').addEventListener('click', carregarUsuarios);
+$('#usuarios-csv').addEventListener('click', () => {
+  const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const cab = ['Nome', 'Email', 'Telefone', 'Criado em', 'Email confirmado em', 'Último login', 'Logins', 'Última atividade',
+    'Notas agora', 'Notas criadas', 'Simulações', 'Recálculos', 'Importações', 'Documentos', 'Termo aceito em', 'Versão do termo'];
+  const linhas = usuariosVisiveis().map((u) => [u.nome, u.email, u.telefone, dataHora(u.criadoEm), dataHora(u.verificadoEm),
+    dataHora(u.ultimoLogin), u.totalLogins, dataHora(u.ultimaAtividade), u.uso.notasAtuais, u.uso.notasCriadas, u.uso.simulacoes,
+    u.uso.recalculos, u.uso.importacoes, u.uso.documentos, u.termo ? dataHora(u.termo.aceitoEm) : 'Não registrado', u.termo?.versao || '']);
+  const csv = `﻿${[cab, ...linhas].map((l) => l.map(cel).join(';')).join('\r\n')}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `usuarios-${hoje()}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 $('#lista-usuarios').addEventListener('click', (ev) => {
   const id = ev.target.dataset.verUsuario;
   if (!id) return;
@@ -109,7 +191,8 @@ function abrirAba(nome) {
   $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === nome));
   $$('.painel').forEach((p) => p.classList.toggle('oculto', p.id !== `aba-${nome}`));
   if (nome === 'notas') carregarNotas(1);
-  if (nome === 'sistema') { carregarSistema(); carregarUsuarios(); }
+  if (nome === 'sistema') carregarSistema();
+  if (nome === 'usuarios') carregarUsuarios();
 }
 
 // ------------------------------------------------------------------ Saúde

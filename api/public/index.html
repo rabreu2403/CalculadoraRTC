@@ -18,6 +18,7 @@
     <button class="aba ativa" data-aba="simular">Nova nota</button>
     <button class="aba" data-aba="notas">Notas salvas</button>
     <button class="aba" data-aba="sistema">Sistema</button>
+    <button class="aba so-admin oculto" data-aba="usuarios">Usuários</button>
   </nav>
   <div id="saude" class="saude" title="Situação dos serviços"></div>
   <div class="conta"><span id="conta-nome" title=""></span><button type="button" class="sec" id="sair">Sair</button></div>
@@ -193,12 +194,43 @@
         <tbody id="atualizacoes"></tbody>
       </table></div>
     </div>
-    <div class="cartao so-admin oculto">
-      <h2>Usuários <small>(administrador)</small></h2>
-      <div class="tabela-rolagem"><table class="lista">
-        <thead><tr><th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Último acesso</th><th>Notas</th><th></th></tr></thead>
+  </section>
+
+  <!-- ======================= USUÁRIOS (administrador) ======================= -->
+  <section id="aba-usuarios" class="painel oculto">
+    <div class="cartao">
+      <div class="titulo-linha">
+        <h2>Usuários <small>painel do administrador</small></h2>
+        <div class="acoes">
+          <button type="button" class="sec" id="usuarios-atualizar">Atualizar</button>
+          <button type="button" class="sec" id="usuarios-csv">Exportar CSV</button>
+        </div>
+      </div>
+      <div class="totais" id="usuarios-resumo"></div>
+      <div class="filtros-usuarios">
+        <input type="search" id="usuarios-busca" placeholder="Buscar por nome, email ou telefone" aria-label="Buscar usuário">
+        <select id="usuarios-filtro" aria-label="Filtrar usuários">
+          <option value="">Todos</option>
+          <option value="ativos7">Ativos nos últimos 7 dias</option>
+          <option value="ativos30">Ativos nos últimos 30 dias</option>
+          <option value="termo">Aceitaram o termo de uso</option>
+          <option value="semtermo">Sem aceite do termo registrado</option>
+          <option value="naoconfirmado">Email ainda não confirmado</option>
+        </select>
+      </div>
+      <p class="ajuda">Horários de Brasília. A utilização é contada a partir de 30/11/2026 e continua valendo mesmo quando o
+        usuário apaga as próprias notas; “Notas agora” é o que está salvo hoje. Contas criadas antes do termo de uso
+        aparecem como “Não registrado”.</p>
+      <div class="tabela-rolagem"><table class="lista tabela-usuarios">
+        <thead><tr>
+          <th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Termo de uso</th><th>Último login</th><th class="direita">Logins</th>
+          <th>Última atividade</th><th class="direita">Notas agora</th><th class="direita">Notas criadas</th>
+          <th class="direita">Simulações</th><th class="direita">Recálculos</th><th class="direita">Importações</th>
+          <th class="direita">Documentos</th><th></th>
+        </tr></thead>
         <tbody id="lista-usuarios"></tbody>
       </table></div>
+      <p class="ajuda" id="usuarios-contagem"></p>
     </div>
   </section>
 </main>
