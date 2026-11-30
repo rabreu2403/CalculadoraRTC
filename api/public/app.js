@@ -33,11 +33,70 @@ async function api(caminho, opcoes = {}) {
 }
 
 // ------------------------------------------------------------------ Conta
+let eu = {};
 async function carregarConta() {
-  const eu = await api('/api/auth/eu');
-  $('#conta-nome').textContent = eu.nome;
+  eu = await api('/api/auth/eu');
+  $('#conta-nome').textContent = eu.admin ? `${eu.nome} (admin)` : eu.nome;
   $('#conta-nome').title = eu.email;
+  $$('.so-admin').forEach((el) => el.classList.toggle('oculto', !eu.admin));
 }
+
+// ------------------------------------------------------------------ Chaves de API
+const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
+let usuarioFiltrado = null;
+function alertaErro(e) { alert(e.message || String(e)); }
+async function carregarChaves() {
+  $('#exemplo-api').textContent = [
+    `curl ${location.origin}/api/notas \\`,
+    '  -H "Authorization: Bearer SUA_CHAVE"',
+    '',
+    `curl -X POST ${location.origin}/api/notas \\`,
+    '  -H "Authorization: Bearer SUA_CHAVE" \\',
+    '  -H "Content-Type: application/json" \\',
+    '  -d @nota.json',
+  ].join('\n');
+  const lista = await api('/api/chaves').catch(() => []);
+  $('#lista-chaves').innerHTML = lista.map((c) => `<tr>
+      <td>${esc(c.nome)}</td><td><code>${esc(c.prefixo)}…</code></td><td>${dataHora(c.criadaEm)}</td><td>${dataHora(c.ultimoUso)}</td>
+      <td>${c.revogadaEm ? '<span class="selo erro">revogada</span>' : '<span class="selo ok">ativa</span>'}</td>
+      <td>${c.revogadaEm ? '' : `<a href="#" data-revogar="${c.id}">revogar</a>`}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="ajuda">Nenhuma chave criada ainda.</td></tr>';
+  if (eu.admin) {
+    const us = await api('/api/admin/usuarios').catch(() => []);
+    $('#lista-usuarios').innerHTML = us.map((u) => `<tr>
+      <td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(u.telefone)}</td><td>${dataHora(u.criadoEm)}</td>
+      <td>${dataHora(u.ultimoAcesso)}</td><td>${u.notas}</td><td>${u.chavesAtivas}</td>
+      <td>${u.notas ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('');
+  }
+}
+$('#form-chave').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const botao = ev.target.querySelector('button');
+  botao.disabled = true;
+  try {
+    const c = await api('/api/chaves', { method: 'POST', body: JSON.stringify({ nome: ev.target.nome.value }) });
+    $('#chave-texto').textContent = c.chave;
+    $('#chave-nova').classList.remove('oculto');
+    ev.target.nome.value = '';
+    carregarChaves();
+  } catch (e) { alertaErro(e); } finally { botao.disabled = false; }
+});
+$('#copiar-chave').addEventListener('click', () => navigator.clipboard?.writeText($('#chave-texto').textContent));
+$('#lista-chaves').addEventListener('click', async (ev) => {
+  const id = ev.target.dataset.revogar;
+  if (!id) return;
+  ev.preventDefault();
+  if (!confirm('Revogar esta chave? Os sistemas que usam ela param de funcionar na hora.')) return;
+  await api(`/api/chaves/${id}`, { method: 'DELETE' }).catch(alertaErro);
+  carregarChaves();
+});
+$('#lista-usuarios').addEventListener('click', (ev) => {
+  const id = ev.target.dataset.verUsuario;
+  if (!id) return;
+  ev.preventDefault();
+  usuarioFiltrado = id;
+  abrirAba('notas');
+});
 $('#sair').addEventListener('click', async () => {
   await fetch('/api/auth/sair', { method: 'POST' }).catch(() => {});
   location.href = '/inicio';
@@ -49,6 +108,7 @@ function abrirAba(nome) {
   $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === nome));
   $$('.painel').forEach((p) => p.classList.toggle('oculto', p.id !== `aba-${nome}`));
   if (nome === 'notas') carregarNotas(1);
+  if (nome === 'api') carregarChaves();
   if (nome === 'sistema') carregarSistema();
 }
 
@@ -522,9 +582,13 @@ async function completarRegistro(reg) {
 
 // ------------------------------------------------------------------ Notas salvas
 $('#filtro-tipo').addEventListener('change', () => carregarNotas(1));
+$('#filtro-todos').addEventListener('change', () => { usuarioFiltrado = null; carregarNotas(1); });
 async function carregarNotas(pagina) {
   const filtro = $('#filtro-tipo').value;
-  const r = await api(`/api/notas?pagina=${pagina}&limite=20${filtro ? `&tipo=${filtro}` : ''}`).catch(() => ({ notas: [], total: 0 }));
+  const escopo = usuarioFiltrado ? `&usuario=${usuarioFiltrado}` : ($('#filtro-todos').checked ? '&todos=1' : '');
+  const r = await api(`/api/notas?pagina=${pagina}&limite=20${filtro ? `&tipo=${filtro}` : ''}${escopo}`).catch(() => ({ notas: [], total: 0 }));
+  const comDono = r.notas.some((n) => n.dono);
+  $('.col-dono').classList.toggle('oculto', !comDono);
   $('#lista-notas').innerHTML = r.notas.map((n) => `
     <tr>
       <td>${n.numero}</td>
@@ -536,15 +600,16 @@ async function carregarNotas(pagina) {
       <td class="v">${moeda(n.totais?.baseCalculo)}</td>
       <td class="v">${moeda(n.totais?.tributos)}</td>
       <td>${selo(n.situacao)}</td>
+      ${comDono ? `<td title="${esc(n.dono?.email || '')}">${esc(n.dono?.nome || '—')}</td>` : ''}
       <td class="links">
         <a href="#" data-ver="${n.id}">abrir</a>
         <a href="/notas/${n.id}/espelho" target="_blank">espelho</a>
         <a href="/notas/${n.id}/comparar" target="_blank" title="Comparar com XML e DANFE importados">comparar${n.importados?.xml || n.importados?.danfe ? ' ●' : ''}</a>
         ${n.tipo === 'servico' ? `<a href="/api/notas/${n.id}/danfse" target="_blank">DANFSe</a>` : ''}
-        <a href="#" data-recalc="${n.id}">recalcular</a>
-        <a href="#" data-excluir="${n.id}">excluir</a>
+        ${!n.dono || n.dono.id === eu.id ? `<a href="#" data-recalc="${n.id}">recalcular</a>
+        <a href="#" data-excluir="${n.id}">excluir</a>` : ''}
       </td>
-    </tr>`).join('') || '<tr><td colspan="10" class="ajuda">Nenhuma nota salva ainda.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="11" class="ajuda">Nenhuma nota salva ainda.</td></tr>';
   const paginas = Math.ceil(r.total / 20);
   $('#paginacao').innerHTML = paginas > 1
     ? Array.from({ length: paginas }, (_, i) => `<button class="${i + 1 === pagina ? '' : 'sec'}" data-pag="${i + 1}">${i + 1}</button>`).join('')

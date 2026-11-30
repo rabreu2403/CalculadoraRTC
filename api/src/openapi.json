@@ -408,6 +408,28 @@
         "servico"
        ]
       }
+     },
+     {
+      "name": "todos",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "Só administrador: notas de todos os usuários (cada nota traz \"dono\")."
+     },
+     {
+      "name": "usuario",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "Só administrador: notas de um usuário."
      }
     ],
     "responses": {
@@ -1147,6 +1169,91 @@
      }
     }
    }
+  },
+  "/api/chaves": {
+   "get": {
+    "tags": [
+     "Chaves de API"
+    ],
+    "summary": "Lista as suas chaves (sem o valor da chave)",
+    "responses": {
+     "200": {
+      "description": "Lista"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Chaves de API"
+    ],
+    "summary": "Cria uma chave; o valor aparece só nesta resposta (campo \"chave\")",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nome": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "{ id, nome, prefixo, chave }"
+     },
+     "403": {
+      "description": "Chamado com uma chave (use o login da tela)"
+     }
+    }
+   }
+  },
+  "/api/chaves/{id}": {
+   "delete": {
+    "tags": [
+     "Chaves de API"
+    ],
+    "summary": "Revoga a chave",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Revogada"
+     },
+     "404": {
+      "description": "Não encontrada"
+     }
+    }
+   }
+  },
+  "/api/admin/usuarios": {
+   "get": {
+    "tags": [
+     "Administrador"
+    ],
+    "summary": "Lista os usuários (só administrador)",
+    "responses": {
+     "200": {
+      "description": "Usuários com contagem de notas e chaves"
+     },
+     "403": {
+      "description": "Não é administrador"
+     }
+    }
+   }
   }
  },
  "components": {
@@ -1335,13 +1442,22 @@
    "token": {
     "type": "http",
     "scheme": "bearer",
-    "description": "Token devolvido por POST /api/auth/verificar (vale 30 dias). Na web o mesmo token vai no cookie \"sessao\"."
+    "description": "Token de POST /api/auth/login, ou uma chave de API (rtc_...)."
+   },
+   "chave": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-API-Key",
+    "description": "Chave de API criada na aba \"Chaves de API\" (começa com rtc_). Também aceita em Authorization: Bearer <chave>."
    }
   }
  },
  "security": [
   {
    "token": []
+  },
+  {
+   "chave": []
   }
  ]
 }
