@@ -9,7 +9,14 @@ const path = require('node:path');
 const express = require('express');
 
 const env = process.env;
-const modelo = fs.readFileSync(path.join(__dirname, '..', 'public', 'inicio.html'), 'utf8');
+const ARQUIVO_MODELO = path.join(__dirname, '..', 'public', 'inicio.html');
+// Relê o inicio.html quando o arquivo muda (ex.: depois do npm run atualizar), sem precisar reiniciar.
+let modeloCache = { mtimeMs: -1, texto: '' };
+function modelo() {
+  const { mtimeMs } = fs.statSync(ARQUIVO_MODELO);
+  if (mtimeMs !== modeloCache.mtimeMs) modeloCache = { mtimeMs, texto: fs.readFileSync(ARQUIVO_MODELO, 'utf8') };
+  return modeloCache.texto;
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -37,13 +44,13 @@ function linkEspecialista() {
 
 function render(req) {
   const valores = { URL_BASE: urlBase(req), LINK_ESPECIALISTA: linkEspecialista() };
-  return modelo.replace(/\{\{(URL_BASE|LINK_ESPECIALISTA)\}\}/g, (_, k) => esc(valores[k]));
+  return modelo().replace(/\{\{(URL_BASE|LINK_ESPECIALISTA)\}\}/g, (_, k) => esc(valores[k]));
 }
 
 const rotas = express.Router();
 
 rotas.get(['/inicio', '/inicio.html'], (req, res) => {
-  res.set('Cache-Control', 'public, max-age=300').type('html').send(render(req));
+  res.set('Cache-Control', 'no-cache').type('html').send(render(req));
 });
 
 rotas.get('/robots.txt', (req, res) => {
