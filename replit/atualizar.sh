@@ -38,15 +38,47 @@ antes="$(git rev-parse HEAD)"
 echo "Buscando novidades em $REMOTO/$RAMO..."
 git fetch -q "$REMOTO" "$RAMO"
 
-# Guarda a configuração local do Replit e deixa o arquivo como no Git para poder avançar
+base="$(git merge-base HEAD FETCH_HEAD)"
+
+# Commits que só existem aqui. Ao publicar, o Replit cria commits "Published your App" que mexem
+# no máximo no .replit/replit.nix; esses podem ser deixados de lado com segurança (ficam num branch de backup).
+so_publicacoes=0
+locais="$(git rev-list FETCH_HEAD..HEAD)"
+if [ -n "$locais" ]; then
+  outros=""
+  for c in $locais; do
+    assunto="$(git log -1 --format=%s "$c")"
+    arquivos="$(git diff-tree --no-commit-id --name-only -r "$c" -- . "${CONFIG_REPLIT[@]/#/:!}")"
+    if [[ "$assunto" != "Published your App"* ]] || [ -n "$arquivos" ]; then
+      outros+="  $(git log -1 --format='%h %s' "$c")"$'\n'
+    fi
+  done
+  if [ -n "$outros" ]; then
+    echo "A '$RAMO' daqui tem commits que não estão no GitHub, então não dá para só avançar:" >&2
+    printf '%s' "$outros" >&2
+    echo "Mande esses commits para o GitHub (push) ou peça ajuda para juntar as duas versões." >&2
+    exit 1
+  fi
+  so_publicacoes=1
+fi
+
+# Guarda a configuração local do Replit (alterada à mão ou pelos commits de publicação)
+# e deixa os arquivos como no Git para poder avançar
 GUARDA="$(mktemp -d)"
+if [ "$so_publicacoes" = 1 ]; then
+  for f in "${CONFIG_REPLIT[@]}"; do
+    if [ -f "$f" ] && ! git diff --quiet FETCH_HEAD -- "$f" && [[ " ${alterados_config[*]-} " != *" $f "* ]]; then
+      alterados_config+=("$f")
+    fi
+  done
+fi
 for f in "${alterados_config[@]}"; do
   cp "$f" "$GUARDA/$f"
-  git checkout -q -- "$f"
+  git checkout -q -- "$f" 2>/dev/null || true
 done
 devolver_config() {
   for f in "${alterados_config[@]}"; do
-    if [ "$(git rev-parse HEAD)" != "$antes" ] && ! git diff --quiet "$antes" HEAD -- "$f"; then
+    if [ "$(git rev-parse HEAD)" != "$antes" ] && ! git diff --quiet "$base" HEAD -- "$f"; then
       # o GitHub trouxe uma versão nova do arquivo: ela vale; a local fica guardada ao lado
       cp "$GUARDA/$f" "$f.antes-atualizar"
       echo "→ $f veio atualizado do GitHub. Sua versão anterior ficou em $f.antes-atualizar."
@@ -57,21 +89,26 @@ devolver_config() {
   rm -rf "$GUARDA"
 }
 
-if ! git merge -q --ff-only FETCH_HEAD 2>/dev/null; then
+if [ "$so_publicacoes" = 1 ]; then
+  backup="replit-publicacoes-$(date +%Y%m%d-%H%M%S)"
+  git branch -q "$backup" HEAD
+  git reset -q --hard FETCH_HEAD
+  echo "→ $(echo "$locais" | wc -l | tr -d ' ') commit(s) \"Published your App\" do Replit foram deixados de lado (cópia no branch $backup)."
+elif ! git merge -q --ff-only FETCH_HEAD 2>/dev/null; then
   devolver_config
-  echo "A '$RAMO' daqui tem commits que não estão no GitHub, então não dá para só avançar." >&2
-  echo "Mande esses commits para o GitHub (push) ou peça ajuda para juntar as duas versões." >&2
+  echo "A '$RAMO' daqui não conseguiu avançar até a do GitHub." >&2
+  echo "Mande seus commits para o GitHub (push) ou peça ajuda para juntar as duas versões." >&2
   exit 1
 fi
 depois="$(git rev-parse HEAD)"
 devolver_config
 
-if [ "$antes" = "$depois" ]; then
+if [ "$base" = "$depois" ]; then
   echo "Já estava na versão mais nova ($(git log -1 --format='%h %s'))."
 else
-  echo "Atualizado: $(git rev-list --count "$antes..$depois") commit(s) novos."
-  git log --format='  %h %s' "$antes..$depois" | head -20
-  mudou() { ! git diff --quiet "$antes" "$depois" -- "$@"; }
+  echo "Atualizado: $(git rev-list --count "$base..$depois") commit(s) novos."
+  git log --format='  %h %s' "$base..$depois" | head -20
+  mudou() { ! git diff --quiet "$base" "$depois" -- "$@"; }
   mudou replit/versoes.env && echo "→ replit/versoes.env mudou: o que tiver versão nova será recompilado (pode demorar alguns minutos)."
   mudou api/package.json api/package-lock.json && echo "→ dependências da API mudaram: serão reinstaladas."
   mudou api/danfe/composer.lock && echo "→ biblioteca do DANFE (NFePHP sped-da) mudou: será reinstalada."

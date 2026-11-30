@@ -317,7 +317,7 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
 
 **Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar`. Ele baixa a `main`
 (só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou e
-prepara o banco. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
+prepara o banco. Os commits "Published your App" que o Replit cria ao publicar também não bloqueiam: eles ficam guardados num branch `replit-publicacoes-<data>` e a `main` volta a ser igual à do GitHub. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
 (se o GitHub também mudar o `.replit`, vale a versão do GitHub e a sua fica em `.replit.antes-atualizar`). Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
 
 **Primeira atualização com o DANFE (PHP):** o `.replit` passa a pedir o PHP, mas o Shell que já estava aberto
