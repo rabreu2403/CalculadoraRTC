@@ -41,55 +41,17 @@ async function carregarConta() {
   $$('.so-admin').forEach((el) => el.classList.toggle('oculto', !eu.admin));
 }
 
-// ------------------------------------------------------------------ Chaves de API
+// ------------------------------------------------------------------ Usuários (administrador)
 const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—');
 let usuarioFiltrado = null;
-function alertaErro(e) { alert(e.message || String(e)); }
-async function carregarChaves() {
-  $('#exemplo-api').textContent = [
-    `curl ${location.origin}/api/notas \\`,
-    '  -H "Authorization: Bearer SUA_CHAVE"',
-    '',
-    `curl -X POST ${location.origin}/api/notas \\`,
-    '  -H "Authorization: Bearer SUA_CHAVE" \\',
-    '  -H "Content-Type: application/json" \\',
-    '  -d @nota.json',
-  ].join('\n');
-  const lista = await api('/api/chaves').catch(() => []);
-  $('#lista-chaves').innerHTML = lista.map((c) => `<tr>
-      <td>${esc(c.nome)}</td><td><code>${esc(c.prefixo)}…</code></td><td>${dataHora(c.criadaEm)}</td><td>${dataHora(c.ultimoUso)}</td>
-      <td>${c.revogadaEm ? '<span class="selo erro">revogada</span>' : '<span class="selo ok">ativa</span>'}</td>
-      <td>${c.revogadaEm ? '' : `<a href="#" data-revogar="${c.id}">revogar</a>`}</td></tr>`).join('')
-    || '<tr><td colspan="6" class="ajuda">Nenhuma chave criada ainda.</td></tr>';
-  if (eu.admin) {
-    const us = await api('/api/admin/usuarios').catch(() => []);
-    $('#lista-usuarios').innerHTML = us.map((u) => `<tr>
-      <td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(u.telefone)}</td><td>${dataHora(u.criadoEm)}</td>
-      <td>${dataHora(u.ultimoAcesso)}</td><td>${u.notas}</td><td>${u.chavesAtivas}</td>
-      <td>${u.notas ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('');
-  }
+async function carregarUsuarios() {
+  if (!eu.admin) return;
+  const us = await api('/api/admin/usuarios').catch(() => []);
+  $('#lista-usuarios').innerHTML = us.map((u) => `<tr>
+    <td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(u.telefone)}</td><td>${dataHora(u.criadoEm)}</td>
+    <td>${dataHora(u.ultimoAcesso)}</td><td>${u.notas}</td>
+    <td>${u.notas ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('');
 }
-$('#form-chave').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const botao = ev.target.querySelector('button');
-  botao.disabled = true;
-  try {
-    const c = await api('/api/chaves', { method: 'POST', body: JSON.stringify({ nome: ev.target.nome.value }) });
-    $('#chave-texto').textContent = c.chave;
-    $('#chave-nova').classList.remove('oculto');
-    ev.target.nome.value = '';
-    carregarChaves();
-  } catch (e) { alertaErro(e); } finally { botao.disabled = false; }
-});
-$('#copiar-chave').addEventListener('click', () => navigator.clipboard?.writeText($('#chave-texto').textContent));
-$('#lista-chaves').addEventListener('click', async (ev) => {
-  const id = ev.target.dataset.revogar;
-  if (!id) return;
-  ev.preventDefault();
-  if (!confirm('Revogar esta chave? Os sistemas que usam ela param de funcionar na hora.')) return;
-  await api(`/api/chaves/${id}`, { method: 'DELETE' }).catch(alertaErro);
-  carregarChaves();
-});
 $('#lista-usuarios').addEventListener('click', (ev) => {
   const id = ev.target.dataset.verUsuario;
   if (!id) return;
@@ -147,8 +109,7 @@ function abrirAba(nome) {
   $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === nome));
   $$('.painel').forEach((p) => p.classList.toggle('oculto', p.id !== `aba-${nome}`));
   if (nome === 'notas') carregarNotas(1);
-  if (nome === 'api') carregarChaves();
-  if (nome === 'sistema') carregarSistema();
+  if (nome === 'sistema') { carregarSistema(); carregarUsuarios(); }
 }
 
 // ------------------------------------------------------------------ Saúde

@@ -2,7 +2,7 @@
 
 // Cadastro e acesso por usuário: nome, email, telefone e senha; o email é confirmado com um
 // código de 6 dígitos enviado por email. Depois a pessoa entra com email e senha e recebe uma
-// sessão (cookie na web ou token "Authorization: Bearer" na API); só enxerga as próprias notas.
+// sessão (cookie da tela; não há acesso externo por API nem chaves de API); só enxerga as próprias notas.
 // "Esqueci minha senha" manda um link por email, como no licitaOK (ver src/senha.js).
 
 const crypto = require('node:crypto');
@@ -85,11 +85,8 @@ async function criarSessao(usuarioId) {
   return token;
 }
 
+/** A sessão vem só do cookie da tela: não aceitamos mais Authorization: Bearer nem X-API-Key. */
 function lerToken(req) {
-  const chave = req.headers['x-api-key'];
-  if (typeof chave === 'string' && chave.trim()) return chave.trim();
-  const [tipo, valor] = (req.headers.authorization || '').split(' ');
-  if (tipo === 'Bearer' && valor) return valor.trim();
   const cookies = req.headers.cookie || '';
   for (const parte of cookies.split(';')) {
     const [k, ...v] = parte.trim().split('=');
@@ -98,33 +95,17 @@ function lerToken(req) {
   return null;
 }
 
-// ---------------------------------------------------------------- Chaves de API e administrador
+// ---------------------------------------------------------------- Administrador
 
-const PREFIXO_CHAVE = 'rtc_';
-const MAX_CHAVES = 10;
 /** Administrador: vê as notas de todos os usuários (padrão roberto.abreu@blendit.com). */
 const emailAdmin = () => String(process.env.ADMIN_EMAIL || 'roberto.abreu@blendit.com').trim().toLowerCase();
 const ehAdmin = (u) => Boolean(u?.verificado_em) && String(u.email).toLowerCase() === emailAdmin();
 
-async function usuarioDaChave(chave) {
-  const { rows } = await pool.query(
-    `UPDATE chave_api c SET ultimo_uso = now()
-       FROM usuario u
-      WHERE c.chave_hash=$1 AND c.revogada_em IS NULL AND u.id = c.usuario_id AND u.verificado_em IS NOT NULL
-      RETURNING u.*`, [sha256(chave)]);
-  const u = rows[0];
-  if (!u || (u.email.toLowerCase() === USUARIO_TESTE.email && !testeAtivo())) return null;
-  return u;
-}
-
-/** Usuário da requisição (sessão ou chave de API), com .admin e .viaChave. */
+/** Usuário da sessão da tela, com .admin. */
 async function autenticar(token) {
-  if (!token || token.length > 200) return null;
-  const viaChave = token.startsWith(PREFIXO_CHAVE);
-  const u = viaChave ? await usuarioDaChave(token) : await usuarioDaSessao(token);
+  const u = await usuarioDaSessao(token);
   if (!u) return null;
   u.admin = ehAdmin(u);
-  u.viaChave = viaChave;
   return u;
 }
 
@@ -244,7 +225,7 @@ rotas.post('/verificar', rota(async (req, res) => {
     'UPDATE usuario SET verificado_em = coalesce(verificado_em, now()), ultimo_acesso=now() WHERE id=$1 RETURNING *', [u.id]);
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
-  res.json({ usuario: publico(ativo), token, expiraEmDias: VALIDADE_SESSAO_DIAS });
+  res.json({ usuario: publico(ativo), expiraEmDias: VALIDADE_SESSAO_DIAS });
 }));
 
 /** O que a tela de acesso deve mostrar. */
@@ -278,7 +259,7 @@ async function entrarComSenha(req, res) {
   await pool.query('UPDATE usuario SET ultimo_acesso=now() WHERE id=$1', [u.id]);
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
-  res.json({ usuario: publico(u), token, expiraEmDias: VALIDADE_SESSAO_DIAS });
+  res.json({ usuario: publico(u), expiraEmDias: VALIDADE_SESSAO_DIAS });
 }
 rotas.post('/login', rota(entrarComSenha));
 rotas.post('/entrar-senha', rota(entrarComSenha)); // nome antigo, mantido para quem já usa
@@ -387,7 +368,7 @@ rotas.post('/nova-senha', rota(async (req, res) => {
 rotas.post('/sair', rota(async (req, res) => {
   const token = lerToken(req);
   let apagadas = 0;
-  if (token && !token.startsWith(PREFIXO_CHAVE)) {
+  if (token) {
     // Quem ligou "apagar ao sair" tem as notas apagadas aqui, antes de encerrar a sessão.
     const u = await usuarioDaSessao(token);
     if (u?.apagar_ao_sair) apagadas = await limpeza.apagarDadosDoUsuario(u.id);
@@ -415,44 +396,6 @@ function exigirLogin(req, res, next) {
     })
     .catch(next);
 }
-
-// ---------------------------------------------------------------- Rotas das chaves de API
-// Criar e revogar chaves exige a sessão da tela (não vale usar uma chave para criar outra).
-
-const rotasChaves = express.Router();
-const exigirSessao = (req, res, next) => (req.usuario.viaChave
-  ? res.status(403).json({ erro: 'Gerencie as chaves pela tela do simulador (login com senha).' })
-  : next());
-const chaveParaApi = (c) => ({
-  id: c.id, nome: c.nome, prefixo: c.prefixo, criadaEm: c.criada_em, ultimoUso: c.ultimo_uso, revogadaEm: c.revogada_em,
-});
-
-rotasChaves.get('/', exigirSessao, rota(async (req, res) => {
-  const { rows } = await pool.query(
-    'SELECT * FROM chave_api WHERE usuario_id=$1 ORDER BY revogada_em IS NOT NULL, criada_em DESC', [req.usuario.id]);
-  res.json(rows.map(chaveParaApi));
-}));
-
-/** Cria uma chave. Ela só aparece nesta resposta: guardamos apenas o hash. */
-rotasChaves.post('/', exigirSessao, rota(async (req, res) => {
-  const nome = String(req.body?.nome || '').trim().slice(0, 80) || 'Minha chave';
-  const { rows: [{ ativas }] } = await pool.query(
-    'SELECT count(*)::int AS ativas FROM chave_api WHERE usuario_id=$1 AND revogada_em IS NULL', [req.usuario.id]);
-  if (ativas >= MAX_CHAVES) throw new ErroAcesso(400, `Limite de ${MAX_CHAVES} chaves ativas. Revogue uma antes de criar outra.`);
-  const chave = PREFIXO_CHAVE + crypto.randomBytes(32).toString('base64url');
-  const { rows: [c] } = await pool.query(
-    `INSERT INTO chave_api (id, usuario_id, nome, prefixo, chave_hash) VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-    [crypto.randomUUID(), req.usuario.id, nome, chave.slice(0, 10), sha256(chave)]);
-  res.status(201).json({ ...chaveParaApi(c), chave, aviso: 'Copie a chave agora: ela não será mostrada de novo.' });
-}));
-
-rotasChaves.delete('/:id', exigirSessao, rota(async (req, res) => {
-  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).json({ erro: 'Chave não encontrada' });
-  const r = await pool.query(
-    'UPDATE chave_api SET revogada_em=now() WHERE id=$1 AND usuario_id=$2 AND revogada_em IS NULL', [req.params.id, req.usuario.id]);
-  if (!r.rowCount) return res.status(404).json({ erro: 'Chave não encontrada' });
-  res.status(204).end();
-}));
 
 // ---------------------------------------------------------------- Regras para apagar os dados
 
@@ -494,13 +437,12 @@ rotasAdmin.use((req, res, next) => (req.usuario.admin ? next() : res.status(403)
 rotasAdmin.get('/usuarios', rota(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT u.id, u.nome, u.email, u.telefone, u.verificado_em, u.criado_em, u.ultimo_acesso,
-            (SELECT count(*)::int FROM nota n WHERE n.usuario_id=u.id) AS notas,
-            (SELECT count(*)::int FROM chave_api c WHERE c.usuario_id=u.id AND c.revogada_em IS NULL) AS chaves_ativas
+            (SELECT count(*)::int FROM nota n WHERE n.usuario_id=u.id) AS notas
        FROM usuario u ORDER BY u.criado_em DESC`);
   res.json(rows.map((u) => ({
     id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em, criadoEm: u.criado_em,
-    ultimoAcesso: u.ultimo_acesso, notas: u.notas, chavesAtivas: u.chaves_ativas,
+    ultimoAcesso: u.ultimo_acesso, notas: u.notas,
   })));
 }));
 
-module.exports = { rotas, rotasChaves, rotasConta, rotasAdmin, exigirLogin, ErroAcesso };
+module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso };

@@ -1,6 +1,6 @@
 'use strict';
 
-// Exclusão dos dados de cada usuário (as notas e seus itens; a conta, a senha e as chaves continuam):
+// Exclusão dos dados de cada usuário (as notas e seus itens; a conta e a senha continuam):
 // - diariamente às 23h59 (horário de Brasília), para quem ligou a opção;
 // - ao sair (botão Sair), para quem ligou a opção;
 // - sob demanda, confirmando com a senha.

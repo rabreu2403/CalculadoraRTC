@@ -4,16 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL="${URL:-http://localhost:${PORTA:-5000}}"
-# As notas pertencem a um usuário: use TOKEN=... ou entre agora com email e senha.
-if [ -z "${TOKEN:-}" ]; then
-  read -rp "Email da sua conta no simulador: " EMAIL
-  read -rsp "Senha: " SENHA; echo
-  TOKEN=$(EMAIL="$EMAIL" SENHA="$SENHA" node -e 'console.log(JSON.stringify({email:process.env.EMAIL,senha:process.env.SENHA}))' \
-    | curl -s -X POST "$URL/api/auth/login" -H 'content-type: application/json' --data @- \
-    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.token)console.error(j.erro);console.log(j.token||"")})')
-  [ -n "$TOKEN" ] || exit 1
-fi
-AUTH=(-H "Authorization: Bearer $TOKEN")
+# As notas pertencem a um usuário: entra com email e senha e guarda a sessão (cookie) num arquivo temporário.
+read -rp "Email da sua conta no simulador: " EMAIL
+read -rsp "Senha: " SENHA; echo
+COOKIES=$(mktemp)
+trap 'rm -f "$COOKIES"' EXIT
+EMAIL="$EMAIL" SENHA="$SENHA" node -e 'console.log(JSON.stringify({email:process.env.EMAIL,senha:process.env.SENHA}))' \
+  | curl -s -c "$COOKIES" -X POST "$URL/api/auth/login" -H 'content-type: application/json' --data @- \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.usuario){console.error(j.erro);process.exit(1)}})'
+AUTH=(-b "$COOKIES")
 echo "Saúde: $(curl -s "$URL/api/saude")"
 for f in nota-material nota-servico nota-simples; do
   r=$(curl -s "${AUTH[@]}" -X POST "$URL/api/simular" -H 'content-type: application/json' --data @"atualizador/amostras/$f.json")
