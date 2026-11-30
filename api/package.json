@@ -17,6 +17,7 @@
     "express": "4.21.2",
     "fast-xml-parser": "5.12.1",
     "fflate": "0.8.2",
+    "nodemailer": "7.0.10",
     "pg": "8.13.1",
     "unpdf": "2.2.3"
   }

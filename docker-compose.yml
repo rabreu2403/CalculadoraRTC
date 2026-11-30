@@ -76,6 +76,10 @@ services:
       DANFSE_URL: http://danfse:8080
       LOG_ATUALIZACOES: /estado/atualizacoes.jsonl
       VERSOES_ARQUIVO: /estado/versoes.json
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_REMETENTE: ${EMAIL_REMETENTE:-}
       USUARIO_TESTE_ATIVO: ${USUARIO_TESTE_ATIVO:-false}

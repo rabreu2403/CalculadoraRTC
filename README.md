@@ -219,8 +219,10 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   não aparecem na lista nem podem ser abertas, recalculadas ou apagadas (o servidor responde 404).
 * O acesso é só pela tela: a sessão vai no cookie do navegador. Não existem chaves de API, e
   tokens em `Authorization: Bearer` ou `X-API-Key` não são aceitos.
-* Envio dos emails: Resend (`RESEND_API_KEY` e `EMAIL_REMETENTE`). Sem a chave, fora de produção o
-  código e o link aparecem no console (útil para testar na própria máquina).
+* Envio dos emails: por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, por exemplo o Gmail
+  com senha de app) ou pelo Resend (`RESEND_API_KEY`). Se os dois estiverem preenchidos, vale o SMTP.
+  `EMAIL_REMETENTE` é o "De:". Sem nenhum provedor, fora de produção o código e o link aparecem no
+  console (útil para testar na própria máquina).
 * Notas gravadas antes do cadastro por usuário não têm dono e não aparecem.
 * **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a conta
   `123@abc.com` / senha `123abc` (nome "Roberto Teste", telefone 21980355333) entra pelo login
@@ -279,9 +281,15 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
 2. Abra a ferramenta **Database** e crie o banco **PostgreSQL** (o Replit cria a variável `DATABASE_URL`).
    Para preparar as tabelas à parte, rode `npm run db:migrar` no Shell. Se quiser que a aplicação
    não mexa no banco ao iniciar, crie o Secret `MIGRAR_AO_INICIAR=false` (por padrão ela confere as tabelas, sem apagar nada).
-3. Em **Secrets**, crie `RESEND_API_KEY` (chave do [Resend](https://resend.com)) e `EMAIL_REMETENTE`
-   (ex.: `Blend IT <nao-responda@blendit-usa.com>`; o domínio precisa estar verificado no Resend).
-   É por ele que sai o código de confirmação do cadastro.
+3. Em **Secrets**, configure o envio de email (código de confirmação do cadastro e link de nova senha).
+   * **Gmail, sem domínio próprio:** ative a verificação em duas etapas na conta Google, crie uma senha
+     de app em <https://myaccount.google.com/apppasswords> e crie os Secrets `SMTP_HOST=smtp.gmail.com`,
+     `SMTP_PORT=465`, `SMTP_USER=seu-email@gmail.com`, `SMTP_PASS=` (a senha de app de 16 letras; os
+     espaços podem ficar) e `EMAIL_REMETENTE=Blend IT <seu-email@gmail.com>`. Limite do Gmail: cerca de
+     500 emails por dia.
+   * **Resend, com domínio próprio verificado:** `RESEND_API_KEY` (chave do [Resend](https://resend.com))
+     e `EMAIL_REMETENTE` (ex.: `Blend IT <nao-responda@blendit-usa.com>`).
+   * Crie também `APP_URL` com o endereço público do app (é o início do link de nova senha).
 4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
    Depois, no **Shell**, rode `bash replit/testar.sh` para simular as notas de exemplo e gerar um DANFSe.
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
