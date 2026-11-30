@@ -95,7 +95,15 @@ else
     CGO_ENABLED=0 go build -o danfse-service ./cmd/danfse )
   rm -rf "$SAIDA_D" && mkdir -p "$SAIDA_D"
   cp "$SRC_D/danfse-service" "$SAIDA_D/"
+  [ -f "$SRC_D/VERSION" ] && cp "$SRC_D/VERSION" "$SAIDA_D/VERSAO_RECEITA"
   echo "$MARCA_D" > "$SAIDA_D/VERSAO"
+fi
+# Versão publicada pela Receita (arquivo VERSION do repositório), mostrada na tela Sistema.
+# Compilações antigas não guardaram o arquivo: busca só ele, sem recompilar. Se falhar, a tela mostra o commit.
+if [ ! -f "$SAIDA_D/VERSAO_RECEITA" ]; then
+  curl -fsSL --retry 2 -o "$SAIDA_D/VERSAO_RECEITA" \
+    "https://raw.githubusercontent.com/ReceitaFederal/calculadora-rtc-gerador-danfse/$DANFSE_REF/VERSION" \
+    || rm -f "$SAIDA_D/VERSAO_RECEITA"
 fi
 
 # ---------- DANFE de NF-e (PHP + NFePHP sped-da) ----------

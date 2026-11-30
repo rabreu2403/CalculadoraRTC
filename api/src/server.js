@@ -14,6 +14,7 @@ const { normalizarNota, calcular, ErroValidacao } = require('./simulacao');
 const { gerarXmlNfse } = require('./nfse-xml');
 const { gerarXmlNfe } = require('./nfe-xml');
 const danfe = require('./danfe');
+const { versaoDanfse } = require('./danfse-versao');
 const importacao = require('./importacao');
 const massa = require('./massa');
 const { comparar } = require('./comparacao');
@@ -406,10 +407,16 @@ app.get('/api/saude', rota(async (req, res) => {
 
 app.get('/api/versoes', rota(async (req, res) => {
   const ler = async (fn) => { try { const r = await fn(); return r.status < 400 ? r.corpo : null; } catch { return null; } };
-  const [rr, sn] = await Promise.all([ler(oficiais.versaoRegimeRegular), ler(oficiais.versaoSimplesNacional)]);
+  const online = async (fn) => { try { return (await fn()).status < 400; } catch { return false; } };
+  const [rr, sn, danfseOnline, danfeVersao] = await Promise.all([
+    ler(oficiais.versaoRegimeRegular), ler(oficiais.versaoSimplesNacional), online(oficiais.saudeDanfse), danfe.versao(),
+  ]);
   let implantadas = null;
   try { implantadas = JSON.parse(fs.readFileSync(config.versoesArquivo, 'utf8')); } catch { /* sem agente */ }
-  res.json({ regimeRegular: rr, simplesNacional: sn, implantadas });
+  const danfseVersao = versaoDanfse(config.danfseDir, {
+    online: danfseOnline, refImplantada: implantadas?.componentes?.danfse?.ref || null,
+  });
+  res.json({ regimeRegular: rr, simplesNacional: sn, danfse: danfseVersao, danfe: danfeVersao, implantadas });
 }));
 
 /** Histórico do agente de atualização automática. */
