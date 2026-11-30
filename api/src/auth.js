@@ -13,8 +13,9 @@ const senhas = require('./senha');
 const limpeza = require('./limpeza');
 const uso = require('./uso');
 
-// Termo de uso aceito no cadastro (o texto está em public/entrar.html). Ao mudar o texto, mude a versão.
-const TERMO_VERSAO = '2026-11-30';
+// Termo de uso aceito no cadastro. O texto está em public/termo-de-uso.html (meta "termo-versao");
+// ao mudar o texto, aumente a versão lá e aqui. O cadastro só passa com a versão atual.
+const TERMO_VERSAO = '2.0';
 
 const COOKIE = 'sessao';
 const VALIDADE_SESSAO_DIAS = 30;
@@ -43,7 +44,10 @@ function validarCadastro(corpo) {
   const erroSenha = senhas.erroSenha(senha, mail);
   if (erroSenha) erros.push(erroSenha);
   else if (corpo?.senha2 !== undefined && senha !== corpo.senha2) erros.push('As senhas não conferem.');
-  if (corpo?.aceiteTermo !== true) erros.push('Para criar a conta, aceite o termo de uso.');
+  if (corpo?.aceiteTermo !== true) erros.push('Para criar a conta, leia e aceite o termo de uso.');
+  else if (corpo?.termoVersao !== TERMO_VERSAO) {
+    erros.push('O termo de uso foi atualizado. Recarregue a página e leia a nova versão antes de aceitar.');
+  }
   if (erros.length) throw new ErroAcesso(400, erros.join(' '), { erros });
   return { nome, email: mail, telefone, senha };
 }

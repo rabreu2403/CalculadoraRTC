@@ -25,3 +25,12 @@ test('ehAdmin usa o Secret e exige email confirmado', () => {
     if (antes === undefined) delete process.env.ADMIN_EMAIL; else process.env.ADMIN_EMAIL = antes;
   }
 });
+
+test('versão do termo na página é a mesma exigida no cadastro', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { TERMO_VERSAO } = require('../src/auth');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'termo-de-uso.html'), 'utf8');
+  assert.match(html, new RegExp(`<meta name="termo-versao" content="${TERMO_VERSAO.replace('.', '\\.')}">`));
+  assert.match(html, new RegExp(`Versão ${TERMO_VERSAO.replace('.', '\\.')} `));
+});

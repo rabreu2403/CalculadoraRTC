@@ -39,13 +39,13 @@
       <label>Senha <input name="senha" type="password" autocomplete="new-password" required minlength="10"></label>
       <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" required minlength="10"></label>
       <p class="ajuda dica">Pelo menos 10 caracteres, com 3 destes: letra minúscula, letra maiúscula, número e símbolo.</p>
-      <div class="termo-uso" id="termo-uso">
-        <strong>Termo de uso</strong>
-        <p>Ao criar a conta, você concorda que a Blend IT poderá enviar para o email cadastrado informações relevantes
-          sobre a Reforma Tributária, novidades do mundo SAP e serviços oferecidos pela Blend IT.</p>
+      <div class="termo-uso">
+        <label class="marcar aceite"><input name="aceiteTermo" type="checkbox" required>
+          <span>Li e aceito o <a href="/termo-de-uso.html" id="abrir-termo">Termo de Uso e Política de Privacidade</a>,
+            inclusive o recebimento de emails da Blend IT sobre a Reforma Tributária, novidades do mundo SAP e
+            serviços da Blend IT.</span></label>
+        <p class="ajuda dica" id="dica-termo">Abra o termo e role até o fim para poder aceitar.</p>
       </div>
-      <label class="marcar aceite"><input name="aceiteTermo" type="checkbox" required>
-        <span>Li e aceito o termo de uso.</span></label>
       <button type="submit">Criar conta e receber código por email</button>
     </form>
 
@@ -76,9 +76,22 @@
     <p id="mensagem" class="mensagem" role="status"></p>
   </div>
   <div class="rodape-app acesso-selo">
-    <p>Blend IT</p>
+    <p>Blend IT · <a href="/termo-de-uso.html" target="_blank" rel="noopener">Termo de uso</a></p>
   </div>
 </main>
+
+<!-- Termo de uso: o texto vem de /termo-de-uso.html; o aceite só libera depois de rolar até o fim -->
+<dialog id="dialogo-termo" class="dialogo-termo" aria-labelledby="titulo-dialogo-termo">
+  <div class="dialogo-topo">
+    <strong id="titulo-dialogo-termo">Termo de Uso e Política de Privacidade</strong>
+    <button type="button" class="sec fechar" id="fechar-termo" aria-label="Fechar">✕</button>
+  </div>
+  <div class="dialogo-corpo termo-texto" id="termo-conteudo" tabindex="0">Carregando o termo...</div>
+  <div class="dialogo-rodape">
+    <span class="ajuda" id="progresso-termo">Role até o fim para aceitar.</span>
+    <button type="button" id="aceitar-termo" disabled>Li e aceito o termo</button>
+  </div>
+</dialog>
 
 <script>
 'use strict';
@@ -149,7 +162,7 @@ $('#form-cadastro').addEventListener('submit', (ev) => {
     try {
       const r = await post('/api/auth/cadastro', {
         nome: f.nome.value, email: f.email.value, telefone: f.telefone.value, senha: f.senha.value, senha2: f.senha2.value,
-        aceiteTermo: f.aceiteTermo.checked,
+        aceiteTermo: f.aceiteTermo.checked, termoVersao,
       });
       pedirCodigo(r);
     } catch (e) {
@@ -183,6 +196,52 @@ $('#reenviar').addEventListener('click', async () => {
     if (r.codigoDev) $('#form-codigo').codigo.value = r.codigoDev;
     mensagem('Enviamos um novo código.', 'ok');
   } catch (e) { mensagem(e.message, 'erro'); }
+});
+
+// ------------------------------------------------------------ Termo de uso
+let termoVersao = '';
+let termoLido = false;
+const dialogoTermo = $('#dialogo-termo');
+const caixaTermo = $('#termo-conteudo');
+const marcaTermo = () => $('#form-cadastro').aceiteTermo;
+
+async function carregarTermo() {
+  if (termoVersao) return;
+  const r = await fetch('/termo-de-uso.html', { cache: 'no-cache' });
+  const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+  const artigo = doc.querySelector('#termo');
+  if (!r.ok || !artigo) throw new Error('Não foi possível carregar o termo de uso. Tente de novo.');
+  caixaTermo.replaceChildren(...artigo.childNodes);
+  termoVersao = doc.querySelector('meta[name="termo-versao"]')?.content || '';
+}
+function conferirRolagem() {
+  const noFim = caixaTermo.scrollTop + caixaTermo.clientHeight >= caixaTermo.scrollHeight - 8;
+  if (noFim && termoVersao) termoLido = true;
+  $('#aceitar-termo').disabled = !termoLido;
+  const pct = Math.min(100, Math.round(((caixaTermo.scrollTop + caixaTermo.clientHeight) / caixaTermo.scrollHeight) * 100));
+  $('#progresso-termo').textContent = termoLido ? 'Você chegou ao fim do termo.' : `Role até o fim para aceitar (${pct}% lido).`;
+}
+async function abrirTermo() {
+  dialogoTermo.showModal();
+  try {
+    await carregarTermo();
+    caixaTermo.scrollTop = 0;
+    conferirRolagem();
+    caixaTermo.focus();
+  } catch (e) { caixaTermo.textContent = e.message; }
+}
+caixaTermo.addEventListener('scroll', conferirRolagem);
+$('#abrir-termo').addEventListener('click', (ev) => { ev.preventDefault(); abrirTermo(); });
+$('#fechar-termo').addEventListener('click', () => dialogoTermo.close());
+$('#aceitar-termo').addEventListener('click', () => {
+  if (!termoLido) return;
+  marcaTermo().checked = true;
+  $('#dica-termo').textContent = `Termo aceito (versão ${termoVersao}).`;
+  dialogoTermo.close();
+});
+// Marcar a caixa sem ter lido abre o termo; desmarcar é livre.
+marcaTermo().addEventListener('click', (ev) => {
+  if (marcaTermo().checked && !termoLido) { ev.preventDefault(); abrirTermo(); }
 });
 
 // Mensagem deixada pela tela de nova senha
