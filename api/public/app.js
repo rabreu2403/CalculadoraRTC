@@ -107,7 +107,8 @@ function mostrarUsuarios() {
     ${num(u.totalLogins)}
     <td class="sem-quebra">${u.ultimaAtividade ? `${dataHora(u.ultimaAtividade)}<br><small class="suave">${quandoRelativo(u.ultimaAtividade)}</small>` : '—'}</td>
     ${num(u.uso.notasAtuais)}${num(u.uso.notasCriadas)}${num(u.uso.simulacoes)}${num(u.uso.recalculos)}${num(u.uso.importacoes)}${num(u.uso.documentos)}
-    <td>${u.uso.notasAtuais ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}</td></tr>`).join('')
+    <td class="sem-quebra">${u.uso.notasAtuais ? `<a href="#" data-ver-usuario="${u.id}">ver notas</a>` : ''}
+      ${u.admin ? '' : `<button type="button" class="link-perigo" data-excluir-usuario="${u.id}">excluir</button>`}</td></tr>`).join('')
     || '<tr><td colspan="16" class="ajuda">Nenhum usuário encontrado.</td></tr>';
   $('#usuarios-contagem').textContent = lista.length === usuarios.length
     ? `${usuarios.length} usuário(s).` : `Mostrando ${lista.length} de ${usuarios.length} usuário(s).`;
@@ -139,7 +140,35 @@ $('#usuarios-csv').addEventListener('click', () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
+// Excluir conta (administrador): confirma com a senha do administrador
+let excluindo = null;
+function msgExcluir(texto, tipo) { const m = $('#excluir-msg'); m.textContent = texto || ''; m.className = `mensagem ${tipo || ''}`; }
+function abrirExclusao(id) {
+  excluindo = usuarios.find((u) => u.id === id);
+  if (!excluindo) return;
+  $('#excluir-quem').textContent = `${excluindo.nome} (${excluindo.email})`;
+  $('#excluir-notas').textContent = excluindo.uso.notasAtuais;
+  $('#form-excluir').senha.value = '';
+  msgExcluir('');
+  $('#dialogo-excluir').showModal();
+  $('#form-excluir').senha.focus();
+}
+$('#cancelar-excluir').addEventListener('click', () => $('#dialogo-excluir').close());
+$('#form-excluir').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  if (!excluindo) return;
+  const f = ev.target;
+  const botao = f.querySelector('button[type=submit]');
+  botao.disabled = true;
+  try {
+    const r = await api(`/api/admin/usuarios/${excluindo.id}/excluir`, { method: 'POST', body: JSON.stringify({ senha: f.senha.value }) });
+    $('#dialogo-excluir').close();
+    await carregarUsuarios();
+    $('#usuarios-contagem').textContent = `Conta ${r.excluido} excluída (${r.notasApagadas} nota(s) apagada(s)). ${$('#usuarios-contagem').textContent}`;
+  } catch (e) { msgExcluir(e.message, 'erro'); } finally { botao.disabled = false; f.senha.value = ''; }
+});
 $('#lista-usuarios').addEventListener('click', (ev) => {
+  if (ev.target.dataset.excluirUsuario) { abrirExclusao(ev.target.dataset.excluirUsuario); return; }
   const id = ev.target.dataset.verUsuario;
   if (!id) return;
   ev.preventDefault();

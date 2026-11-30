@@ -235,6 +235,23 @@
       <p class="ajuda" id="usuarios-contagem"></p>
     </div>
   </section>
+
+  <dialog id="dialogo-excluir" class="dialogo-termo dialogo-pequeno" aria-labelledby="titulo-excluir">
+    <form id="form-excluir">
+      <div class="dialogo-topo"><strong id="titulo-excluir">Excluir usuário</strong></div>
+      <div class="dialogo-corpo pilha">
+        <p>Excluir a conta de <strong id="excluir-quem"></strong>? A conta e todos os dados dela
+          (<span id="excluir-notas"></span> nota(s) salvas, importações e sessões) serão apagados. Isso não pode ser desfeito.</p>
+        <label><span>Para confirmar, digite a <strong>sua</strong> senha de administrador</span>
+          <input name="senha" type="password" autocomplete="current-password" required></label>
+        <p id="excluir-msg" class="mensagem" role="status"></p>
+      </div>
+      <div class="dialogo-rodape">
+        <button type="button" class="sec" id="cancelar-excluir">Cancelar</button>
+        <button type="submit" class="perigo">Excluir definitivamente</button>
+      </div>
+    </form>
+  </dialog>
 </main>
 
 <footer class="rodape-app">

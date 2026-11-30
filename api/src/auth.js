@@ -494,4 +494,25 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
   })).sort(compararUsuarios));
 }));
 
+/**
+ * Exclui uma conta e tudo dela (notas, itens, sessões, códigos e links de senha, por ON DELETE CASCADE).
+ * O administrador confirma com a própria senha; não pode excluir a si mesmo nem outro administrador.
+ */
+const excluirPorIp = senhas.limitador(10, 15 * 60e3);
+rotasAdmin.post('/usuarios/:id/excluir', rota(async (req, res) => {
+  if (!excluirPorIp(req.ip)) throw new ErroAcesso(429, 'Muitas tentativas. Aguarde 15 minutos.');
+  const id = String(req.params.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ErroAcesso(404, 'Usuário não encontrado.');
+  if (id === req.usuario.id) throw new ErroAcesso(400, 'Você não pode excluir a sua própria conta.');
+  const ok = await senhas.confere(String(req.body?.senha || ''), req.usuario.senha_hash);
+  if (!ok) throw new ErroAcesso(401, 'Senha incorreta. Nada foi excluído.');
+  const { rows: [alvo] } = await pool.query('SELECT * FROM usuario WHERE id=$1', [id]);
+  if (!alvo) throw new ErroAcesso(404, 'Usuário não encontrado.');
+  if (ehAdmin(alvo)) throw new ErroAcesso(400, 'Este usuário é administrador. Tire o email dele do Secret ADMIN_EMAIL antes de excluir.');
+  const { rows: [{ notas }] } = await pool.query('SELECT count(*)::int AS notas FROM nota WHERE usuario_id=$1', [id]);
+  await pool.query('DELETE FROM usuario WHERE id=$1', [id]);
+  console.log(`[admin] ${req.usuario.email} excluiu a conta ${alvo.email} (${notas} nota(s)).`);
+  res.json({ excluido: alvo.email, notasApagadas: notas });
+}));
+
 module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, emailsAdmin, ehAdmin };
