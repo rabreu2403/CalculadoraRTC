@@ -257,7 +257,7 @@ painel de contas fica na aba **Usuários** (só aparece para os administradores)
 Ele pode abrir, ver o espelho, o XML e o DANFSe de qualquer nota, mas recalcular, alterar e
 excluir continuam só com o dono.
 
-O painel **Usuários** mostra nome, email, telefone, data de criação, aceite do termo de uso (data/hora, versão e IP),
+O painel **Usuários** mostra a empresa (tirada do domínio do email; Gmail, Hotmail e outros provedores pessoais aparecem como "Pessoa Física", e os corporativos vêm primeiro), nome, email, telefone, data de criação, aceite do termo de uso (data/hora, versão e IP),
 último login, número de logins, última atividade e a utilização de cada conta: notas salvas hoje, notas criadas,
 simulações, recálculos, importações (XML, DANFE e criação em massa) e documentos gerados (XML, DANFE, DANFSe).
 Os contadores ficam na própria conta (`db/006_painel_admin.sql`), então continuam valendo depois que o usuário

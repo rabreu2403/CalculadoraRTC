@@ -161,6 +161,7 @@ button.perigo:hover { background: color-mix(in srgb, var(--erro) 85%, #000); }
 .tabela-usuarios td { font-size: 13px; }
 .tabela-usuarios .sem-quebra { white-space: nowrap; }
 .tabela-usuarios small { color: var(--suave); }
+.tabela-usuarios .suave { color: var(--suave); }
 /* Documentos externos (XML / DANFE) e comparação */
 .importados { display: flex; flex-direction: column; gap: 8px; }
 .importado { border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
