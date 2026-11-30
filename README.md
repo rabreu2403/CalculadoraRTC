@@ -266,10 +266,14 @@ não confirmado) e exportação em CSV. Rota: `GET /api/admin/usuarios`.
 
 ## Termo de uso
 
-No cadastro, a pessoa precisa marcar "Li e aceito o termo de uso" (a Blend IT poderá enviar emails sobre a
-Reforma Tributária, novidades do mundo SAP e serviços da Blend IT). O texto está em `api/public/entrar.html`;
-a data/hora do aceite, a versão (`TERMO_VERSAO` em `api/src/auth.js`) e o IP ficam gravados na conta. Ao mudar
-o texto, mude também a versão. Contas criadas antes ficam sem aceite registrado e continuam entrando normalmente.
+O Termo de Uso e Política de Privacidade fica em `api/public/termo-de-uso.html` (também acessível pelo link no
+rodapé). No cadastro, ele abre num pop-up com rolagem, e o botão "Li e aceito o termo" só é liberado depois que a pessoa
+rola até o fim. Sem o aceite, o cadastro não é feito. Ficam gravados na conta a data/hora do aceite, a versão do termo e o IP.
+
+Para mudar o texto: aumente a versão no `<meta name="termo-versao">` e no subtítulo da página, e em `TERMO_VERSAO`
+(`api/src/auth.js`); um teste confere que as duas estão iguais. O cadastro só aceita a versão atual. Os dados da
+empresa (razão social, CNPJ, endereço, contato, DPO e foro) já estão no texto; ele deve ser revisado por um advogado antes de publicar. Contas criadas antes continuam entrando
+normalmente, sem aceite registrado.
 
 ## Página de divulgação (/inicio)
 
