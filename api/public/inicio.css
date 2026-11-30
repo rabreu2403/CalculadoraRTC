@@ -26,9 +26,6 @@
 .ini-marcas figcaption { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .06em; }
 .ini-marcas .logo-fundo { padding: 8px 14px; border-radius: 8px; height: 52px; }
 .ini-marcas .logo-fundo img { height: 34px; width: auto; }
-/* Selo SAP Silver Partner: o guia da SAP pede no mínimo 92 px de largura, então este cartão é maior */
-.ini-marcas .logo-fundo.ini-sap { height: auto; padding: 8px 14px; }
-.ini-marcas .logo-fundo.ini-sap img { width: 100px; height: auto; }
 .ini-marcas figure { justify-content: flex-end; }
 
 .ini-noticia { max-width: 780px; margin: 40px auto; }
