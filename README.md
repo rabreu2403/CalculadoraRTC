@@ -264,6 +264,36 @@ Os contadores ficam na própria conta (`db/006_painel_admin.sql`), então contin
 apaga as notas; começam a contar a partir desta versão. Tem busca, filtros (ativos, sem aceite do termo, email
 não confirmado) e exportação em CSV. A conta fixa de teste (123@abc.com) não aparece no painel. Rota: `GET /api/admin/usuarios`.
 
+## Central de ajuda (dúvidas, sugestões e erros)
+
+Em todas as telas logadas há um botão **Ajuda** flutuante no canto inferior direito. Ele abre uma janela para:
+
+* **Tirar dúvida** com os especialistas SAP;
+* **Sugerir melhoria** ou nova funcionalidade;
+* **Reportar erro**.
+
+A pessoa escreve o assunto e a mensagem e pode colar prints com **Ctrl+V** (⌘+V no Mac), arrastar ou anexar imagens:
+até 3 por mensagem, PNG, JPEG, GIF ou WebP, até 2 MB cada (a tela reduz prints muito grandes antes de enviar; o
+servidor confere o tipo pelo conteúdo do arquivo). Cada pedido vira um **chamado** numerado, com status
+**Aberto**, **Em andamento** ou **Resolvido**, e a conversa continua na aba **Ajuda**.
+
+* O **usuário** vê só os próprios chamados, responde, marca como resolvido ou reabre (escrever num chamado resolvido também reabre).
+* A **equipe de suporte** vê os chamados de todos, com nome, email, a tela em que a pessoa estava e o navegador; responde
+  e muda o status (a primeira resposta coloca o chamado em andamento). Para o usuário, a resposta aparece como "Suporte Blend IT".
+* **Mensagem nova**: um número vermelho aparece no botão Ajuda, na aba Ajuda e no título da janela, atualizado a cada
+  45 segundos. Na lista, os chamados com mensagem nova têm um ponto vermelho e o filtro "Só com mensagem nova".
+
+**Quem é suporte:** os administradores (`ADMIN_EMAIL`) e quem estiver no Secret opcional **`SUPORTE_EMAILS`** (um ou
+vários emails separados por vírgula, com conta e email confirmado). Vale depois de reiniciar o app.
+
+**Aviso por email** (só se o envio de email estiver configurado, SMTP ou Resend): chamado novo ou mensagem nova de usuário
+vai para os emails de `SUPORTE_EMAILS` (ou, sem ele, para os administradores); resposta do suporte vai para o usuário. O
+email traz o link direto para a conversa (`/#ajuda/{id}`). Falha no email nunca impede o registro do chamado.
+
+Os chamados ficam em `chamado`, `chamado_mensagem` e `chamado_anexo` (`db/007_ajuda.sql`). "Apagar meus dados" apaga
+só as notas; os chamados continuam. Rotas: `GET /api/ajuda/resumo` (aviso), `GET|POST /api/ajuda/chamados`,
+`GET|PATCH /api/ajuda/chamados/{id}`, `POST /api/ajuda/chamados/{id}/mensagens` e `GET /api/ajuda/anexos/{id}`.
+
 ## Termo de uso
 
 O Termo de Uso e Política de Privacidade fica em `api/public/termo-de-uso.html` (também acessível pelo link no

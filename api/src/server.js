@@ -18,9 +18,11 @@ const importacao = require('./importacao');
 const massa = require('./massa');
 const { comparar } = require('./comparacao');
 const uso = require('./uso');
+const ajuda = require('./ajuda');
 
 const app = express();
 app.disable('x-powered-by');
+app.use('/api/ajuda', express.json({ limit: ajuda.LIMITE_JSON })); // mensagens com imagens coladas
 app.use(express.json({ limit: '8mb' })); // cabe o XML importado junto com a nota
 const corpoXml = express.text({ type: ['application/xml', 'text/xml', 'text/plain', 'application/octet-stream'], limit: '6mb' });
 const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stream'], limit: importacao.MAX_PDF });
@@ -36,6 +38,7 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/api/conta', auth.rotasConta);
 app.use('/api/admin', auth.rotasAdmin);
+app.use('/api/ajuda', ajuda.rotas); // central de ajuda: chamados com o suporte
 
 /**
  * Quem pode ler: o dono; o administrador lê as notas de todos.

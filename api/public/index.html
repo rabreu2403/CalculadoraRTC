@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulador de Nota Fiscal</title>
   <link rel="stylesheet" href="/estilo.css">
+  <link rel="stylesheet" href="/ajuda.css">
   <link rel="icon" href="/logo-blendit.png">
 </head>
 <body>
@@ -19,6 +20,7 @@
     <button class="aba" data-aba="notas">Notas salvas</button>
     <button class="aba" data-aba="sistema">Sistema</button>
     <button class="aba so-admin oculto" data-aba="usuarios">Usuários</button>
+    <button class="aba" data-aba="ajuda">Ajuda<span class="ajd-badge" data-ajd-badge hidden>0</span></button>
   </nav>
   <div id="saude" class="saude" title="Situação dos serviços"></div>
   <div class="conta"><span id="conta-nome" title=""></span><button type="button" class="sec" id="sair">Sair</button></div>
@@ -235,6 +237,11 @@
       <p class="ajuda" id="usuarios-contagem"></p>
     </div>
   </section>
+
+  <!-- ======================= AJUDA (dúvidas, sugestões e erros; ver ajuda.js) ======================= -->
+  <section id="aba-ajuda" class="painel oculto">
+    <div class="ajd ajd-aba" id="ajd-aba"></div>
+  </section>
 </main>
 
 <footer class="rodape-app">
@@ -261,5 +268,6 @@
 
 <script src="/comparacao-ui.js"></script>
 <script src="/app.js"></script>
+<script src="/ajuda.js"></script>
 </body>
 </html>
