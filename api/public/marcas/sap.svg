@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48" viewBox="0 0 96 48" role="img" aria-label="SAP">
+  <!-- Marcador provisório. Troque por logo oficial obtido no SAP Brand Portal (mesmo nome de arquivo). -->
+  <rect width="96" height="48" rx="6" fill="#0a6ed1"/>
+  <text x="48" y="33" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#fff">SAP</text>
+</svg>
