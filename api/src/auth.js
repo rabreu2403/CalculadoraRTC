@@ -102,9 +102,18 @@ function lerToken(req) {
 
 // ---------------------------------------------------------------- Administrador
 
-/** Administrador: vê as notas de todos os usuários (padrão roberto.abreu@blendit.com). */
-const emailAdmin = () => String(process.env.ADMIN_EMAIL || 'roberto.abreu@blendit.com').trim().toLowerCase();
-const ehAdmin = (u) => Boolean(u?.verificado_em) && String(u.email).toLowerCase() === emailAdmin();
+/**
+ * Administradores: veem as notas de todos e o painel de usuários. Definidos no Secret ADMIN_EMAIL,
+ * um ou vários emails separados por vírgula, ponto e vírgula ou espaço. Sem o Secret (ou vazio),
+ * vale o padrão roberto.abreu@blendit.com, para nunca ficar sem administrador.
+ * A conta precisa estar com o email confirmado.
+ */
+const ADMIN_PADRAO = 'roberto.abreu@blendit.com';
+function emailsAdmin(valor = process.env.ADMIN_EMAIL) {
+  const lista = String(valor || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter((e) => EMAIL.test(e));
+  return lista.length ? lista : [ADMIN_PADRAO];
+}
+const ehAdmin = (u) => Boolean(u?.verificado_em) && emailsAdmin().includes(String(u.email).toLowerCase());
 
 /** Usuário da sessão da tela, com .admin. */
 async function autenticar(token) {
@@ -479,4 +488,4 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
   })));
 }));
 
-module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO };
+module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, emailsAdmin, ehAdmin };
