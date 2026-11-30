@@ -56,6 +56,8 @@
 
 .ini-rodape { max-width: 1040px; margin: 24px auto 0; padding: 22px 16px 36px; border-top: 1px solid var(--borda); color: var(--suave); font-size: 13px; }
 .ini-rodape p { margin: 0 0 8px; }
+.ini-selo { display: flex; align-items: center; gap: 16px; margin: 0 0 30px !important; }
+.ini-selo .selo-sap { display: block; width: 100px; height: auto; }
 
 @media (max-width: 640px) {
   .ini-nav a:not(.botao) { display: none; }
