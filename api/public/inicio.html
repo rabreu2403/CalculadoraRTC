@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulador de Nota Fiscal CBS/IBS grátis · Blend IT</title>
-  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online ou automatize via API, e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP (MM e SD).">
+  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP (MM e SD).">
   <link rel="canonical" href="{{URL_BASE}}/inicio">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0b5cad">
@@ -13,7 +13,7 @@
   <meta property="og:locale" content="pt_BR">
   <meta property="og:site_name" content="Simulador de Nota Fiscal · Blend IT">
   <meta property="og:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
-  <meta property="og:description" content="Teste online ou via API e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão (SD e MM).">
+  <meta property="og:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão (SD e MM).">
   <meta property="og:url" content="{{URL_BASE}}/inicio">
   <meta property="og:image" content="{{URL_BASE}}/og-imagem.jpg">
   <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="Simulador de Nota Fiscal CBS/IBS, acesso gratuito">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
-  <meta name="twitter:description" content="Teste online ou via API e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP.">
+  <meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP.">
   <meta name="twitter:image" content="{{URL_BASE}}/og-imagem.jpg">
 
   <link rel="icon" href="/logo-blendit.png">
@@ -51,7 +51,7 @@
     <p class="selo">Acesso 100% gratuito</p>
     <h1>Simule CBS e IBS com a <span>calculadora oficial</span> da Receita Federal</h1>
     <p class="ini-sub">Monte notas de material (NF-e) e de serviço (NFS-e), veja a memória de cálculo,
-      gere XML e DANFSe e confira os valores que o seu SAP calcula. Teste online agora ou automatize os testes pela API.</p>
+      gere XML e DANFSe e confira os valores que o seu SAP calcula. Teste online agora, direto no navegador.</p>
     <div class="ini-cta">
       <a class="botao grande" data-entrar="cadastro" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
       <a class="botao grande sec" href="#especialistas">Falar com um especialista</a>
@@ -91,11 +91,11 @@
         <a data-entrar="cadastro" href="/entrar.html?modo=cadastro">Começar agora →</a>
       </article>
       <article class="cartao">
-        <div class="icone" aria-hidden="true">⚙️</div>
-        <h3>Testes automatizados via API</h3>
-        <p>Use a API REST com documentação OpenAPI para rodar baterias de notas a partir do seu pipeline ou do SAP,
-          e comparar os valores calculados pelo ERP com os da calculadora oficial.</p>
-        <a href="/api/openapi.json" target="_blank" rel="noopener">Ver a especificação da API →</a>
+        <div class="icone" aria-hidden="true">📄</div>
+        <h3>Confira as notas do seu ERP</h3>
+        <p>Importe o XML ou o DANFE de uma nota emitida pelo SAP ou outro ERP e compare os valores calculados por ele
+          com os da calculadora oficial, item a item, com as divergências apontadas.</p>
+        <a data-entrar="cadastro" href="/entrar.html?modo=cadastro">Importar uma nota →</a>
       </article>
     </div>
   </section>
@@ -141,7 +141,7 @@
 'use strict';
 (() => {
   const url = `${location.origin}/inicio`;
-  const texto = 'Simulador de nota fiscal com a calculadora oficial da Receita Federal (CBS/IBS). Grátis, online ou via API:';
+  const texto = 'Simulador de nota fiscal com a calculadora oficial da Receita Federal (CBS/IBS). Grátis e online:';
   const comRef = (ref) => `${url}?ref=${ref}`;
   const links = {
     whatsapp: `https://wa.me/?text=${encodeURIComponent(`${texto} ${comRef('whatsapp')}`)}`,

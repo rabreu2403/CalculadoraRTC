@@ -17,7 +17,6 @@
   <nav>
     <button class="aba ativa" data-aba="simular">Nova nota</button>
     <button class="aba" data-aba="notas">Notas salvas</button>
-    <button class="aba" data-aba="api">Chaves de API</button>
     <button class="aba" data-aba="sistema">Sistema</button>
   </nav>
   <div id="saude" class="saude" title="Situação dos serviços"></div>
@@ -157,7 +156,7 @@
       </div>
       <div id="painel-limpeza" class="oculto painel-limpeza">
         <h3>Regras para apagar os seus dados</h3>
-        <p class="ajuda">Apaga todas as <strong>suas</strong> notas e itens. A conta, a senha e as chaves de API continuam.</p>
+        <p class="ajuda">Apaga todas as <strong>suas</strong> notas e itens. A conta e a senha continuam.</p>
         <label class="marcar"><input type="checkbox" id="limpeza-diaria"> Apagar diariamente às 23h59 (horário de Brasília)</label>
         <label class="marcar"><input type="checkbox" id="limpeza-sair"> Apagar ao sair da aplicação (botão Sair)</label>
         <p class="ajuda" id="limpeza-ultima"></p>
@@ -176,41 +175,6 @@
     <div id="detalhe-nota"></div>
   </section>
 
-  <!-- ======================= CHAVES DE API ======================= -->
-  <section id="aba-api" class="painel oculto">
-    <div class="cartao">
-      <h2>Chaves de API</h2>
-      <p class="ajuda">Use uma chave para chamar a API do simulador a partir dos seus sistemas. Tudo o que for feito com
-        ela fica na sua conta: só você vê essas notas (além do administrador do simulador).
-        A chave aparece <strong>uma única vez</strong> ao ser criada; guarde em lugar seguro. Se vazar, revogue e crie outra.</p>
-      <form id="form-chave" class="linha-form">
-        <input name="nome" placeholder="Nome da chave (ex.: ERP de produção)" maxlength="80">
-        <button type="submit">Criar chave</button>
-      </form>
-      <div id="chave-nova" class="oculto chave-nova">
-        <p><strong>Sua nova chave</strong> (copie agora, ela não será mostrada de novo):</p>
-        <div class="linha-form"><code id="chave-texto"></code><button type="button" class="sec" id="copiar-chave">Copiar</button></div>
-      </div>
-      <div class="tabela-rolagem"><table class="lista">
-        <thead><tr><th>Nome</th><th>Começa com</th><th>Criada em</th><th>Último uso</th><th>Situação</th><th></th></tr></thead>
-        <tbody id="lista-chaves"></tbody>
-      </table></div>
-    </div>
-    <div class="cartao">
-      <h2>Como usar</h2>
-      <p class="ajuda">Envie a chave no cabeçalho <code>Authorization: Bearer &lt;chave&gt;</code> (ou <code>X-API-Key: &lt;chave&gt;</code>).
-        Especificação completa: <a href="/api/openapi.json">/api/openapi.json</a>.</p>
-      <pre id="exemplo-api"></pre>
-    </div>
-    <div class="cartao so-admin oculto">
-      <h2>Usuários <small>(administrador)</small></h2>
-      <div class="tabela-rolagem"><table class="lista">
-        <thead><tr><th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Último acesso</th><th>Notas</th><th>Chaves ativas</th><th></th></tr></thead>
-        <tbody id="lista-usuarios"></tbody>
-      </table></div>
-    </div>
-  </section>
-
   <!-- ======================= SISTEMA ======================= -->
   <section id="aba-sistema" class="painel oculto">
     <div class="cartao">
@@ -225,9 +189,12 @@
         <tbody id="atualizacoes"></tbody>
       </table></div>
     </div>
-    <div class="cartao">
-      <h2>API</h2>
-      <p class="ajuda">Tudo o que esta tela faz está disponível na API REST. Especificação OpenAPI: <a href="/api/openapi.json">/api/openapi.json</a>.</p>
+    <div class="cartao so-admin oculto">
+      <h2>Usuários <small>(administrador)</small></h2>
+      <div class="tabela-rolagem"><table class="lista">
+        <thead><tr><th>Nome</th><th>Email</th><th>Telefone</th><th>Criado em</th><th>Último acesso</th><th>Notas</th><th></th></tr></thead>
+        <tbody id="lista-usuarios"></tbody>
+      </table></div>
     </div>
   </section>
 </main>

@@ -28,10 +28,9 @@ app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o 
 app.use(divulgacao.rotas); // página pública /inicio, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', (req, res, next) => {
-  if (req.path === '/saude' || req.path === '/openapi.json') return next(); // abertas (não expõem dados)
+  if (req.path === '/saude') return next(); // aberta (não expõe dados)
   return auth.exigirLogin(req, res, next);
 });
-app.use('/api/chaves', auth.rotasChaves);
 app.use('/api/conta', auth.rotasConta);
 app.use('/api/admin', auth.rotasAdmin);
 
@@ -367,8 +366,6 @@ app.get('/api/atualizacoes', rota(async (req, res) => {
   } catch { /* ainda sem log */ }
   res.json(linhas.slice(-Number(req.query.limite || 100)).reverse());
 }));
-
-app.get('/api/openapi.json', (req, res) => res.sendFile(path.join(__dirname, 'openapi.json')));
 
 // ---------------------------------------------------------------- Web
 
