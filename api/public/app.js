@@ -36,7 +36,8 @@ async function api(caminho, opcoes = {}) {
 let eu = {};
 async function carregarConta() {
   eu = await api('/api/auth/eu');
-  $('#conta-nome').textContent = eu.admin ? `${eu.nome} (admin)` : eu.nome;
+  const papeis = [eu.admin && 'admin', eu.suporte && 'suporte'].filter(Boolean);
+  $('#conta-nome').textContent = papeis.length ? `${eu.nome} (${papeis.join(' · ')})` : eu.nome;
   $('#conta-nome').title = eu.email;
   $$('.so-admin').forEach((el) => el.classList.toggle('oculto', !eu.admin));
 }
@@ -71,6 +72,7 @@ function usuariosVisiveis() {
     if (filtro === 'termo') return Boolean(u.termo);
     if (filtro === 'semtermo') return !u.termo;
     if (filtro === 'naoconfirmado') return !u.verificadoEm;
+    if (filtro === 'equipe') return u.admin || u.suporte;
     return true;
   });
 }
@@ -96,7 +98,7 @@ function mostrarUsuarios() {
   $('#lista-usuarios').innerHTML = lista.map((u) => `<tr>
     <td class="sem-quebra">${u.empresa?.corporativo
     ? `<strong title="${esc(u.empresa.dominio)}">${esc(u.empresa.nome)}</strong>` : `<span class="suave">${esc(u.empresa?.nome || '')}</span>`}</td>
-    <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}</td>
+    <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}${u.suporte ? ' <span class="selo ok">suporte</span>' : ''}</td>
     <td><a href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.verificadoEm ? '' : '<br><span class="selo alerta">email não confirmado</span>'}</td>
     <td class="sem-quebra">${esc(u.telefone)}</td>
     <td class="sem-quebra">${dataHora(u.criadoEm)}</td>
