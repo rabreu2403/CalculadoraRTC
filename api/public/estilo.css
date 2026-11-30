@@ -162,12 +162,6 @@ button.perigo:hover { background: color-mix(in srgb, var(--erro) 85%, #000); }
 .tabela-usuarios .sem-quebra { white-space: nowrap; }
 .tabela-usuarios small { color: var(--suave); }
 .tabela-usuarios .suave { color: var(--suave); }
-.link-perigo { background: none; border: 0; padding: 0; color: var(--erro); text-decoration: underline; font-size: inherit; margin-left: 8px; }
-.link-perigo:hover { background: none; color: var(--erro); }
-.dialogo-pequeno { width: min(460px, calc(100vw - 32px)); }
-.dialogo-pequeno .dialogo-corpo { min-height: 0; padding: 12px 16px; }
-.dialogo-pequeno .dialogo-corpo p { margin: 0; }
-.dialogo-pequeno .dialogo-rodape { justify-content: flex-end; }
 /* Documentos externos (XML / DANFE) e comparação */
 .importados { display: flex; flex-direction: column; gap: 8px; }
 .importado { border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
