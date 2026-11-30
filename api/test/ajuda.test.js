@@ -38,3 +38,19 @@ test('suporte: administradores e quem está em SUPORTE_EMAILS (com email confirm
     if (antes === undefined) delete process.env.SUPORTE_EMAILS; else process.env.SUPORTE_EMAILS = antes;
   }
 });
+
+test('admin conta como suporte; SUPORTE_EMAILS dá só o papel de suporte', () => {
+  const antes = { a: process.env.ADMIN_EMAIL, s: process.env.SUPORTE_EMAILS };
+  process.env.ADMIN_EMAIL = 'chefe@blendit.com';
+  process.env.SUPORTE_EMAILS = 'especialista@blendit.com';
+  try {
+    const { ehAdmin } = require('../src/auth');
+    const conta = (email) => ({ email, verificado_em: new Date() });
+    const papel = (u) => ({ admin: ehAdmin(u), suporte: ehSuporte({ ...u, admin: ehAdmin(u) }) });
+    assert.deepStrictEqual(papel(conta('chefe@blendit.com')), { admin: true, suporte: true });
+    assert.deepStrictEqual(papel(conta('especialista@blendit.com')), { admin: false, suporte: true });
+    assert.deepStrictEqual(papel(conta('cliente@empresa.com')), { admin: false, suporte: false });
+  } finally {
+    for (const [k, v] of [['ADMIN_EMAIL', antes.a], ['SUPORTE_EMAILS', antes.s]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

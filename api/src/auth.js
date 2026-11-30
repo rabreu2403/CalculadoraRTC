@@ -120,6 +120,9 @@ function emailsAdmin(valor = process.env.ADMIN_EMAIL) {
 }
 const ehAdmin = (u) => Boolean(u?.verificado_em) && emailsAdmin().includes(String(u.email).toLowerCase());
 
+/** Equipe de suporte da central de ajuda: administradores + Secret SUPORTE_EMAILS (ver src/ajuda.js). */
+const ehSuporteConta = (u) => require('./ajuda').ehSuporte({ ...u, admin: ehAdmin(u) });
+
 /** Usuário da sessão da tela, com .admin. */
 async function autenticar(token) {
   const u = await usuarioDaSessao(token);
@@ -146,6 +149,7 @@ async function usuarioDaSessao(token) {
 
 const publico = (u) => ({
   id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em, admin: ehAdmin(u),
+  suporte: ehSuporteConta(u),
 });
 
 function definirCookie(req, res, token) {
@@ -477,6 +481,7 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
     criadoEm: u.criado_em,
     verificadoEm: u.verificado_em,
     admin: ehAdmin(u),
+    suporte: ehSuporteConta(u),
     ultimoLogin: u.ultimo_acesso,
     totalLogins: u.total_logins,
     // A última atividade é a mais recente entre o login, o uso da tela e a última nota alterada.
