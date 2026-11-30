@@ -6,7 +6,11 @@ cd "$RAIZ"
 OFI="$RAIZ/.oficiais"
 
 # Fora do deploy, compila o que faltar (no deploy isso já foi feito no Build command)
-if [ ! -f "$OFI/regime-regular/app.jar" ] || [ ! -f "$OFI/simples-nacional/app.jar" ] || [ ! -x "$OFI/danfse/danfse-service" ]; then
+danfe_pendente() { # PHP disponível, mas a sped-da ainda não foi instalada (ou o composer.lock mudou)
+  command -v php >/dev/null 2>&1 || return 1
+  [ ! -f api/danfe/vendor/autoload.php ] || [ "$(cat api/danfe/vendor/.versao 2>/dev/null)" != "$(sha256sum api/danfe/composer.lock | cut -c1-16)" ]
+}
+if [ ! -f "$OFI/regime-regular/app.jar" ] || [ ! -f "$OFI/simples-nacional/app.jar" ] || [ ! -x "$OFI/danfse/danfse-service" ] || danfe_pendente; then
   bash replit/construir.sh
 fi
 

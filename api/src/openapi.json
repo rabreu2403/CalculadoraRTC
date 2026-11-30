@@ -605,6 +605,110 @@
     }
    }
   },
+  "/api/notas/{id}/danfe": {
+   "get": {
+    "summary": "PDF do DANFE (só nota de material), gerado com NFePHP sped-da",
+    "description": "O DANFE de NF-e não tem gerador oficial da Receita Federal; é gerado com a biblioteca NFePHP sped-da (padrão da comunidade). Sem validade fiscal. Use ?origem=importado para gerar a partir do XML de NF-e importado na nota e ?download para baixar.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "origem",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "importado"
+       ]
+      }
+     },
+     {
+      "name": "download",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {}
+      }
+     },
+     "422": {
+      "description": "Nota de serviço ou XML recusado"
+     },
+     "503": {
+      "description": "PHP/sped-da não instalado"
+     }
+    }
+   }
+  },
+  "/api/notas/{id}/xml-nfe": {
+   "get": {
+    "summary": "XML completo da NF-e (modelo 55, homologação) usado no DANFE: dados da nota + grupos IBSCBS do gerador oficial",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "XML",
+      "content": {
+       "application/xml": {}
+      }
+     }
+    }
+   }
+  },
+  "/api/danfe": {
+   "post": {
+    "summary": "Gera o PDF do DANFE de qualquer XML de NF-e (modelo 55) enviado no corpo, sem gravar",
+    "description": "O DANFE de NF-e não tem gerador oficial da Receita Federal; é gerado com a biblioteca NFePHP sped-da (padrão da comunidade). Sem validade fiscal.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/xml": {
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {}
+      }
+     },
+     "422": {
+      "description": "XML recusado (não é NF-e modelo 55)"
+     },
+     "503": {
+      "description": "PHP/sped-da não instalado"
+     }
+    }
+   }
+  },
   "/api/catalogos/ufs": {
    "get": {
     "summary": "UFs",

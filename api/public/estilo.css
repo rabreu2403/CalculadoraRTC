@@ -82,6 +82,7 @@ td.base { text-align: right; font-variant-numeric: tabular-nums; }
 .total.destaque { background: var(--realce); border-color: transparent; }
 .ajuda { color: var(--suave); margin: 0 0 10px; }
 .paginacao { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+.aviso-danfe { font-size: 13px; color: var(--suave); background: color-mix(in srgb, var(--suave) 8%, transparent); border-left: 3px solid var(--suave); padding: 8px 12px; border-radius: 6px; margin-bottom: 10px; }
 .links { display: flex; gap: 10px; flex-wrap: wrap; }
 .memoria { font-size: 12px; color: var(--suave); }
 details summary { cursor: pointer; color: var(--primaria); font-size: 12px; }

@@ -2,6 +2,7 @@
 # Compila tudo o que o simulador precisa para rodar no Replit, sem Docker:
 #   - as duas calculadoras oficiais (Java 25 + banco SQLite oficial gerado com Flyway)
 #   - o gerador oficial de DANFSe (Go)
+#   - o gerador de DANFE de NF-e (PHP + biblioteca NFePHP sped-da, em api/danfe)
 #   - as dependências da API (Node)
 # É o "Build command" do deploy. Pode ser rodado de novo: o que já está pronto é pulado.
 set -euo pipefail
@@ -97,11 +98,38 @@ else
   echo "$MARCA_D" > "$SAIDA_D/VERSAO"
 fi
 
+# ---------- DANFE de NF-e (PHP + NFePHP sped-da) ----------
+# Não há gerador oficial da Receita para o DANFE de NF-e; usamos a sped-da (padrão da comunidade).
+# O PHP vem do .replit (pacotes nix php83 e php83Packages.composer).
+DANFE_DIR="$RAIZ/api/danfe"
+if command -v php >/dev/null 2>&1; then
+  MARCA_P="$(sha256sum "$DANFE_DIR/composer.lock" | cut -c1-16)"
+  if [ -f "$DANFE_DIR/vendor/autoload.php" ] && [ "$(cat "$DANFE_DIR/vendor/.versao" 2>/dev/null)" = "$MARCA_P" ]; then
+    echo "DANFE (sped-da) já instalado"
+  else
+    echo "Instalando a biblioteca NFePHP sped-da (DANFE)..."
+    if command -v composer >/dev/null 2>&1; then
+      COMPOSER=(composer)
+    else
+      [ -f "$FERR/composer.phar" ] || baixar "https://getcomposer.org/download/latest-stable/composer.phar" "$FERR/composer.phar"
+      COMPOSER=(php "$FERR/composer.phar")
+    fi
+    # ext-soap é exigida pela sped-common, mas não é usada para gerar o DANFE
+    COMPOSER_HOME="$FERR/composer" "${COMPOSER[@]}" install --working-dir="$DANFE_DIR" --no-dev --no-interaction \
+      --no-progress --optimize-autoloader --ignore-platform-req=ext-soap
+    echo "$MARCA_P" > "$DANFE_DIR/vendor/.versao"
+  fi
+  php -r 'foreach (["dom","gd","mbstring"] as $e) if (!extension_loaded($e)) { fwrite(STDERR, "AVISO: extensão PHP $e ausente; o DANFE não vai funcionar.\n"); }'
+else
+  echo "AVISO: PHP não encontrado. O DANFE de NF-e (sped-da) fica desligado até o PHP estar disponível."
+  echo "       No Replit, o .replit já pede o PHP: pare e clique em Run de novo (ou abra um Shell novo) e ele será instalado."
+fi
+
 # ---------- API Node ----------
 ( cd api && npm ci --omit=dev --no-audit --no-fund )
 
 # Os fontes e o cache do Maven/Go não são necessários para rodar; apagá-los deixa o deploy menor.
 if [ "${REPLIT_DEPLOYMENT:-}" = "1" ] || [ "${LIMPAR:-}" = "1" ]; then
-  rm -rf "$OFI/src" "$FERR/m2" "$FERR/gopath" "$FERR/go" "$FERR/maven"
+  rm -rf "$OFI/src" "$FERR/m2" "$FERR/gopath" "$FERR/go" "$FERR/maven" "$FERR/composer"
 fi
 echo "Pronto. Rode replit/iniciar.sh (ou o botão Run)."

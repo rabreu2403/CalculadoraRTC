@@ -12,3 +12,6 @@ api/Dockerfile.sandbox*
 
 # cópias guardadas pelo npm run atualizar
 *.antes-atualizar
+
+# dependências PHP do DANFE (instaladas pelo replit/construir.sh ou pelo Dockerfile)
+api/danfe/vendor/

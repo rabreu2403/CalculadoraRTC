@@ -12,6 +12,8 @@ const divulgacao = require('./divulgacao');
 const oficiais = require('./oficiais');
 const { normalizarNota, calcular, ErroValidacao } = require('./simulacao');
 const { gerarXmlNfse } = require('./nfse-xml');
+const { gerarXmlNfe } = require('./nfe-xml');
+const danfe = require('./danfe');
 const importacao = require('./importacao');
 const { comparar } = require('./comparacao');
 
@@ -129,6 +131,68 @@ app.get('/api/notas/:id/xml', rota(async (req, res) => {
   const r = await oficiais.gerarXmlNfe({ ...resposta, objetos });
   if (r.status >= 400) return res.status(502).json({ erro: 'A calculadora não gerou o XML', detalhe: r.corpo });
   res.type('application/xml').attachment(`nfe-${nota.numero}-grupos-ibscbs.xml`).send(r.corpo);
+}));
+
+/**
+ * NF-e completa (modelo 55) de uma nota de material: dados da nota + grupos IBSCBS do gerador
+ * oficial. É o XML usado para o DANFE (sem validade fiscal: ambiente de homologação).
+ */
+async function xmlNfeCompleto(nota) {
+  let xmlOficial = null;
+  if (nota.regime === 'regular') {
+    const resposta = nota.respostaCalculo || {};
+    const objetos = (resposta.objetos || []).filter((o) => o.tribCalc);
+    if (objetos.length) {
+      try {
+        const r = await oficiais.gerarXmlNfe({ ...resposta, objetos });
+        if (r.status < 400 && typeof r.corpo === 'string') xmlOficial = r.corpo;
+      } catch { /* sem o gerador oficial, os grupos saem do resultado do cálculo */ }
+    }
+  }
+  return gerarXmlNfe(nota, { nomeMunicipio: await nomeMunicipio(nota.uf, nota.municipio), xmlOficial });
+}
+
+app.get('/api/notas/:id/xml-nfe', rota(async (req, res) => {
+  const nota = await carregar(req, res, { comCalculo: true, leitura: true });
+  if (!nota) return;
+  if (nota.tipo !== 'material') return res.status(422).json({ erro: 'A NF-e completa é só para nota de material. Para serviço, use /api/notas/{id}/xml (NFS-e).' });
+  const { xml } = await xmlNfeCompleto(nota);
+  res.type('application/xml').attachment(`nfe-${nota.numero}.xml`).send(xml);
+}));
+
+function enviarDanfe(req, res, pdf, nome) {
+  res.type('application/pdf');
+  res.set('X-Aviso-Danfe', encodeURIComponent(danfe.AVISO));
+  if (req.query.download !== undefined) res.attachment(nome);
+  else res.set('Content-Disposition', `inline; filename="${nome}"`);
+  res.send(pdf);
+}
+
+/**
+ * PDF do DANFE (nota de material), gerado com a biblioteca NFePHP sped-da (não há gerador oficial
+ * da Receita para o DANFE de NF-e). ?origem=importado usa o XML de NF-e importado na nota.
+ */
+app.get('/api/notas/:id/danfe', rota(async (req, res) => {
+  if (req.query.origem === 'importado') {
+    if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Nota não encontrada' });
+    const r = await repo.lerXmlOrigem(req.usuario.id, req.params.id);
+    if (!r?.xml_origem) return res.status(404).json({ erro: 'Esta nota não tem XML importado' });
+    const pdf = await danfe.gerarDanfe(r.xml_origem);
+    return enviarDanfe(req, res, pdf, `danfe-${r.numero}-xml-importado.pdf`);
+  }
+  const nota = await carregar(req, res, { comCalculo: true, leitura: true });
+  if (!nota) return;
+  if (nota.tipo !== 'material') {
+    return res.status(422).json({ erro: 'DANFE é só para nota de material (NF-e). Para serviço, use o DANFSe oficial em /api/notas/{id}/danfse.' });
+  }
+  const { xml } = await xmlNfeCompleto(nota);
+  enviarDanfe(req, res, await danfe.gerarDanfe(xml), `danfe-${nota.numero}.pdf`);
+}));
+
+/** DANFE de qualquer XML de NF-e (modelo 55) enviado no corpo, sem gravar nada. */
+app.post('/api/danfe', corpoXml, rota(async (req, res) => {
+  const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
+  enviarDanfe(req, res, await danfe.gerarDanfe(xml), 'danfe.pdf');
 }));
 
 /** PDF do DANFSe (somente nota de serviço), gerado pelo serviço oficial. */
@@ -282,7 +346,8 @@ app.get('/api/saude', rota(async (req, res) => {
     verificar(oficiais.saudeDanfse),
   ]);
   const ok = banco && regimeRegular && simplesNacional && danfse;
-  res.status(ok ? 200 : 503).json({ ok, banco, regimeRegular, simplesNacional, danfse });
+  // DANFE (PHP/sped-da) é informativo: não derruba a saúde da aplicação
+  res.status(ok ? 200 : 503).json({ ok, banco, regimeRegular, simplesNacional, danfse, danfe: await danfe.disponivel() });
 }));
 
 app.get('/api/versoes', rota(async (req, res) => {
@@ -318,6 +383,7 @@ app.use((req, res) => res.status(404).json({ erro: 'Recurso não encontrado' }))
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err instanceof ErroValidacao) return res.status(400).json({ erro: err.message, erros: err.erros });
+  if (err instanceof danfe.ErroDanfe) return res.status(err.status).json({ erro: err.message, aviso: danfe.AVISO });
   if (err instanceof oficiais.ErroOficial) return res.status(err.status === 503 ? 503 : 502).json({ erro: err.message, detalhe: err.corpo });
   if (err instanceof auth.ErroAcesso) return res.status(err.status).json({ erro: err.message, ...err.extra });
   if (err instanceof importacao.ErroImportacao) return res.status(err.status).json({ erro: err.message });

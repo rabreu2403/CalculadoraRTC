@@ -155,7 +155,7 @@ function abrirAba(nome) {
 async function verificarSaude() {
   let s = {};
   try { s = await api('/api/saude'); } catch (e) { s = e.corpo || {}; }
-  const nomes = { banco: 'Banco', regimeRegular: 'Calc. regime regular', simplesNacional: 'Calc. Simples', danfse: 'DANFSe' };
+  const nomes = { banco: 'Banco', regimeRegular: 'Calc. regime regular', simplesNacional: 'Calc. Simples', danfse: 'DANFSe', danfe: 'DANFE (NFePHP)' };
   $('#saude').innerHTML = Object.entries(nomes).map(([k, n]) => `<span class="${s[k] ? 'ok' : ''}">${n}</span>`).join('');
 }
 
@@ -370,6 +370,10 @@ const selo = (s) => `<span class="selo ${SELO[s] || ''}">${esc(String(s || '').r
 const resultados = new Map(); // dados de cada resultado desenhado (para comparar lado a lado)
 let seqResultado = 0;
 
+const AVISO_DANFE = 'O DANFE de produto (NF-e) não é oficial da Receita Federal: não existe gerador oficial para ele. '
+  + 'O PDF é gerado com a biblioteca NFePHP sped-da, considerada o padrão ouro da comunidade: mais de uma década em produção, '
+  + 'comunidade gigantesca e rápida atualização com as regras da SEFAZ. Documento de simulação, sem validade fiscal.';
+
 function renderResultado(n, salva) {
   const chave = String(++seqResultado);
   resultados.set(chave, { nota: n, salva, documento: salva ? null : importado.documento, danfe: salva ? null : importado.danfe,
@@ -382,7 +386,10 @@ function renderResultado(n, salva) {
   const links = salva && n.id ? `<div class="links">
       <a href="/notas/${n.id}/espelho" target="_blank">Espelho da nota (imprimir/PDF)</a>
       ${n.tipo === 'servico' ? `<a href="/api/notas/${n.id}/danfse" target="_blank">DANFSe oficial (PDF)</a>` : ''}
-      ${n.tipo === 'servico' || !simples ? `<a href="/api/notas/${n.id}/xml">XML</a>` : ''}
+      ${n.tipo === 'material' ? `<a href="/api/notas/${n.id}/danfe" target="_blank" title="${esc(AVISO_DANFE)}">DANFE (PDF, NFePHP)</a>` : ''}
+      ${n.tipo === 'material' && n.importados?.xml?.modelo === 'NF-e' ? `<a href="/api/notas/${n.id}/danfe?origem=importado" target="_blank">DANFE do XML importado</a>` : ''}
+      ${n.tipo === 'material' ? `<a href="/api/notas/${n.id}/xml-nfe" title="NF-e completa usada no DANFE">XML NF-e completo</a>` : ''}
+      ${n.tipo === 'servico' || !simples ? `<a href="/api/notas/${n.id}/xml">${n.tipo === 'material' ? 'XML grupos IBS/CBS' : 'XML'}</a>` : ''}
       <a href="/api/notas/${n.id}?detalhe=completo" target="_blank">JSON completo</a>
       <a href="/notas/${n.id}/comparar" target="_blank">Comparar nota × espelho × DANFE</a>
     </div>` : '';
@@ -409,6 +416,7 @@ function renderResultado(n, salva) {
       ${links}
     </div>
     ${avisos}${falhaOper}
+    ${salva && n.id && n.tipo === 'material' ? `<div class="aviso-danfe"><b>Sobre o DANFE:</b> ${esc(AVISO_DANFE)}</div>` : ''}
     <div class="totais">
       <div class="total"><span>Base de cálculo</span><strong>${moeda(t.baseCalculo)}</strong></div>
       <div class="total"><span>CBS</span><strong>${moeda(t.cbs)}</strong></div>
@@ -645,6 +653,7 @@ async function carregarNotas(pagina) {
         <a href="/notas/${n.id}/espelho" target="_blank">espelho</a>
         <a href="/notas/${n.id}/comparar" target="_blank" title="Comparar com XML e DANFE importados">comparar${n.importados?.xml || n.importados?.danfe ? ' ●' : ''}</a>
         ${n.tipo === 'servico' ? `<a href="/api/notas/${n.id}/danfse" target="_blank">DANFSe</a>` : ''}
+        ${n.tipo === 'material' ? `<a href="/api/notas/${n.id}/danfe" target="_blank" title="${esc(AVISO_DANFE)}">DANFE</a>` : ''}
         ${!n.dono || n.dono.id === eu.id ? `<a href="#" data-recalc="${n.id}">recalcular</a>
         <a href="#" data-excluir="${n.id}">excluir</a>` : ''}
       </td>

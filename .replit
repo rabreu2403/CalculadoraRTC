@@ -4,7 +4,7 @@ run = "bash replit/iniciar.sh"
 
 [nix]
 channel = "stable-25_05"
-packages = ["git", "curl", "gnutar", "gzip"]
+packages = ["git", "curl", "gnutar", "gzip", "php83", "php83Packages.composer"]
 
 [env]
 PORTA = "5000"
