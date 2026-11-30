@@ -139,3 +139,8 @@
 .ajd-resposta .ajd-acoes { display: flex; gap: 8px; }
 .ajd-conversa-vazia { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--ajd-suave); }
 @media (max-width: 860px) { .ajd-conversa { max-height: none; } .ajd-mensagens { overflow: visible; } }
+.ajd-modo { font-size: 12px; background: var(--ajd-realce); border-left: 3px solid var(--ajd-primaria); border-radius: 6px; padding: 6px 10px; }
+.ajd-modo span { display: block; color: var(--ajd-suave); margin-top: 2px; }
+.ajd-modo[hidden], .ajd-filtros select[hidden] { display: none; }
+.ajd-filtros #ajd-filtro-dono { grid-column: 1 / -1; }
+.ajd-aviso-proprio { margin: 0; font-size: 12px; color: var(--ajd-alerta); background: color-mix(in srgb, var(--ajd-alerta) 10%, transparent); border-radius: 6px; padding: 6px 10px; }
