@@ -163,7 +163,7 @@
       $('button', flutuante).title = n ? `Ajuda: ${n} conversa(s) com mensagem nova` : 'Ajuda: dúvidas, sugestões e erros';
     }
     const link = $('#ajd-ver-chamados');
-    if (link) link.textContent = resumo.suporte ? (n ? `Chamados (${n} com mensagem nova)` : 'Ver chamados') : (n ? `Meus chamados (${n} com resposta nova)` : 'Meus chamados');
+    if (link) link.textContent = resumo.suporte ? (n ? `Central de suporte (${n} com mensagem nova)` : 'Central de suporte') : (n ? `Meus chamados (${n} com resposta nova)` : 'Meus chamados');
     document.title = n ? `(${n}) ${tituloOriginal}` : tituloOriginal;
   }
 
@@ -332,7 +332,10 @@
       <div class="ajd-coluna-lista">
         <div class="ajd-lista-topo">
           <div class="ajd-linha"><h2 id="ajd-lista-titulo">Meus chamados</h2><button type="button" id="ajd-novo">Novo chamado</button></div>
+          <div class="ajd-modo" id="ajd-modo" hidden></div>
           <div class="ajd-filtros">
+            <select id="ajd-filtro-dono" aria-label="De quem" hidden>
+              <option value="outros">Chamados dos usuários</option><option value="">Todos (inclui os meus)</option><option value="meus">Só os que eu abri</option></select>
             <input type="search" id="ajd-busca" placeholder="Buscar" aria-label="Buscar chamado">
             <select id="ajd-filtro-status" aria-label="Status"><option value="">Todos os status</option>
               ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -348,7 +351,7 @@
           <p>Escolha um chamado na lista ou abra um novo. Os especialistas SAP da Blend IT respondem por aqui.</p></div></div>
       </div>`;
     $('#ajd-novo', raiz).addEventListener('click', abrirNovo);
-    ['ajd-busca', 'ajd-filtro-status', 'ajd-filtro-tipo', 'ajd-filtro-novas'].forEach((id) =>
+    ['ajd-busca', 'ajd-filtro-dono', 'ajd-filtro-status', 'ajd-filtro-tipo', 'ajd-filtro-novas'].forEach((id) =>
       document.getElementById(id).addEventListener(id === 'ajd-busca' ? 'input' : 'change', desenharLista));
     $('#ajd-lista', raiz).addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-chamado]');
@@ -361,7 +364,8 @@
     const st = $('#ajd-filtro-status')?.value;
     const tp = $('#ajd-filtro-tipo')?.value;
     const novas = $('#ajd-filtro-novas')?.checked;
-    return chamados.filter((c) => (!st || c.status === st) && (!tp || c.tipo === tp) && (!novas || c.naoLida)
+    const dono = suporte ? $('#ajd-filtro-dono')?.value : '';
+    return chamados.filter((c) => (!dono || (dono === 'meus' ? c.meu : !c.meu)) && (!st || c.status === st) && (!tp || c.tipo === tp) && (!novas || c.naoLida)
       && (!busca || [`#${c.numero}`, c.assunto, c.usuario?.nome, c.usuario?.email, c.ultimaMensagem?.texto]
         .some((v) => String(v || '').toLowerCase().includes(busca))));
   }
@@ -370,18 +374,31 @@
     const ul = $('#ajd-lista');
     if (!ul) return;
     const lista = filtrados();
-    $('#ajd-lista-titulo').textContent = suporte ? 'Chamados (suporte)' : 'Meus chamados';
+    $('#ajd-lista-titulo').textContent = suporte ? 'Central de suporte' : 'Meus chamados';
+    $('#ajd-filtro-dono').hidden = !suporte;
+    const modo = $('#ajd-modo');
+    modo.hidden = !suporte;
+    if (suporte) {
+      const dosUsuarios = chamados.filter((c) => !c.meu);
+      const conta = (f) => dosUsuarios.filter(f).length;
+      modo.innerHTML = `<strong>Modo suporte:</strong> você vê e responde os chamados de <strong>todos os usuários</strong>.
+        <span>${conta((c) => c.status === 'aberto')} aberto(s) · ${conta((c) => c.status === 'em_andamento')} em andamento · ${conta((c) => c.naoLida)} com mensagem nova</span>`;
+    }
     if (!chamados.length) {
-      ul.innerHTML = `<li class="ajd-vazio">${suporte ? 'Nenhum chamado ainda.' : 'Você ainda não abriu chamados. Use "Novo chamado" ou o botão Ajuda no canto da tela.'}</li>`;
+      ul.innerHTML = `<li class="ajd-vazio">${suporte
+        ? 'Nenhum chamado ainda. Quando um usuário abrir uma dúvida, sugestão ou erro, ele aparece aqui e o botão Ajuda mostra um aviso vermelho.'
+        : 'Você ainda não abriu chamados. Use "Novo chamado" ou o botão Ajuda no canto da tela.'}</li>`;
       return;
     }
+    const vazio = suporte && $('#ajd-filtro-dono').value === 'outros' && !lista.length && chamados.some((c) => c.meu)
+      ? 'Nenhum chamado de outros usuários. Os que você mesmo abriu estão em "Todos (inclui os meus)".' : 'Nenhum chamado com esses filtros.';
     ul.innerHTML = lista.map((c) => `<li><button type="button" class="ajd-item${c.naoLida ? ' nova' : ''}${aberto?.id === c.id ? ' sel' : ''}" data-chamado="${c.id}">
-      <div class="ajd-item-topo"><span>#${c.numero} · ${esc(TIPOS[c.tipo]?.nome || c.tipo)}${suporte && c.usuario ? ` · ${esc(c.usuario.nome)}` : ''}</span>
+      <div class="ajd-item-topo"><span>#${c.numero} · ${esc(TIPOS[c.tipo]?.nome || c.tipo)}${suporte && c.usuario ? ` · ${c.meu ? 'aberto por você' : esc(c.usuario.nome)}` : ''}</span>
         <span class="ajd-selo ${c.status}">${esc(STATUS[c.status])}</span></div>
       <div class="ajd-item-assunto">${esc(c.assunto)}</div>
       <div class="ajd-item-previa">${c.ultimaMensagem ? `${c.ultimaMensagem.deSuporte ? 'Suporte: ' : ''}${esc(c.ultimaMensagem.texto || '(imagem)')}` : ''}</div>
       <div class="ajd-item-topo"><span>${dataHora(c.atualizadoEm)}</span>${c.naoLida ? '<span class="ajd-selo erro">mensagem nova</span>' : ''}</div>
-    </button></li>`).join('') || '<li class="ajd-vazio">Nenhum chamado com esses filtros.</li>';
+    </button></li>`).join('') || `<li class="ajd-vazio">${vazio}</li>`;
   }
 
   async function carregarLista() {
@@ -426,11 +443,12 @@
   function desenharConversa(c, rascunho = '') {
     const caixa = $('#ajd-conversa');
     const podeStatus = c.suporte && !c.meu;
+    const mudaStatus = c.suporte; // o suporte muda o status de qualquer chamado, inclusive dos que ele abriu
     caixa.innerHTML = `
       <div class="ajd-conversa-topo">
         <button type="button" class="ajd-sec ajd-voltar" id="ajd-voltar">← Chamados</button>
         <div class="ajd-linha"><h2>#${c.numero} · ${esc(c.assunto)}</h2>
-          ${podeStatus
+          ${mudaStatus
     ? `<label class="ajd-meta">Status <select id="ajd-status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === c.status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`
     : `<span class="ajd-selo ${c.status}">${esc(STATUS[c.status])}</span>`}
         </div>
@@ -438,6 +456,8 @@
           <span>aberto em ${dataHora(c.criadoEm)}</span>
           ${c.suporte && c.usuario ? `<span>· ${esc(c.usuario.nome)} &lt;<a href="mailto:${esc(c.usuario.email)}">${esc(c.usuario.email)}</a>&gt;</span>` : ''}
         </div>
+        ${c.suporte && c.meu ? `<p class="ajd-aviso-proprio">Este chamado foi aberto por você, então aqui você escreve como usuário.
+          Para responder como suporte, o chamado precisa ser de outra conta (para testar, abra um chamado com outro usuário).</p>` : ''}
         ${c.suporte && (c.pagina || c.navegador) ? `<details class="ajd-tecnico"><summary>Dados técnicos</summary>
           ${c.pagina ? `<div>Tela: <code>${esc(c.pagina)}</code></div>` : ''}${c.navegador ? `<div>Navegador: <code>${esc(c.navegador)}</code></div>` : ''}</details>` : ''}
       </div>
@@ -455,7 +475,7 @@
         ${blocoImagens('ajd-resp')}
         <div class="ajd-linha"><p class="ajd-msg" id="ajd-resp-msg" role="status"></p>
           <div class="ajd-acoes">
-            ${!podeStatus && c.meu ? (c.status === 'resolvido'
+            ${!mudaStatus && c.meu ? (c.status === 'resolvido'
     ? '<button type="button" class="ajd-sec" data-status="aberto">Reabrir</button>'
     : '<button type="button" class="ajd-sec" data-status="resolvido">Marcar como resolvido</button>') : ''}
             <button type="submit" id="ajd-resp-enviar">${podeStatus ? 'Responder' : 'Enviar'}</button>
