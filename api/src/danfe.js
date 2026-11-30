@@ -81,4 +81,34 @@ function disponivel() {
   });
 }
 
-module.exports = { gerarDanfe, disponivel, ErroDanfe, AVISO };
+/** Roda um trecho de PHP e devolve a saída (ou null se o PHP não existir / falhar). */
+function rodarPhp(codigo) {
+  return new Promise((resolve) => {
+    let filho;
+    try {
+      filho = spawn(PHP, ['-r', codigo], { stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch { return resolve(null); }
+    let s = '';
+    const relogio = setTimeout(() => filho.kill('SIGKILL'), 5000);
+    filho.stdout.on('data', (c) => { s += c; });
+    filho.on('error', () => { clearTimeout(relogio); resolve(null); });
+    filho.on('close', (codigo2) => { clearTimeout(relogio); resolve(codigo2 === 0 && s.trim() ? s.trim() : null); });
+  });
+}
+
+/** Versões instaladas agora: sped-da e sped-common (vendor/composer/installed.json) e o PHP. */
+async function versao() {
+  let pacotes = [];
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(path.dirname(SCRIPT), 'vendor', 'composer', 'installed.json'), 'utf8'));
+    pacotes = Array.isArray(j) ? j : (j.packages || []);
+  } catch { /* sped-da não instalada */ }
+  const de = (nome) => {
+    const p = pacotes.find((x) => x.name === nome);
+    return p && p.version ? String(p.version).replace(/^v/, '') : null;
+  };
+  const [php, pronto] = await Promise.all([rodarPhp('echo PHP_VERSION;'), disponivel()]);
+  return { spedDa: de('nfephp-org/sped-da'), spedCommon: de('nfephp-org/sped-common'), php, pronto };
+}
+
+module.exports = { gerarDanfe, disponivel, versao, ErroDanfe, AVISO };

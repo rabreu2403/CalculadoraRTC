@@ -851,10 +851,38 @@ async function carregarSistema() {
   const linha = (nome, o) => (o ? `<tr><td>${nome}</td><td>${esc(o.versaoApp || '')}</td><td>${esc(o.versaoDb || '')} ${esc(o.dataVersaoDb || '')}</td><td>${esc(o.descricaoVersaoDb || '')}</td></tr>` : `<tr><td>${nome}</td><td colspan="3">indisponível</td></tr>`);
   const impl = v.implantadas ? Object.entries(v.implantadas.componentes || {}).map(([k, c]) => `<tr><td>${esc(k)}</td><td colspan="3"><code>${esc(c.ref || c)}</code> ${c.implantadoEm ? `· implantado em ${new Date(c.implantadoEm).toLocaleString('pt-BR')}` : ''}</td></tr>`).join('') : '';
   $('#versoes').innerHTML = `<div class="tabela-rolagem"><table><thead><tr><th>Componente</th><th>Versão</th><th>Base de dados</th><th>Descrição</th></tr></thead>
-    <tbody>${linha('Calculadora regime regular', v.regimeRegular)}${linha('Calculadora Simples Nacional', v.simplesNacional)}${impl}</tbody></table></div>`;
+    <tbody>${linha('Calculadora regime regular', v.regimeRegular)}${linha('Calculadora Simples Nacional', v.simplesNacional)}${linhaDanfse(v.danfse)}${linhaDanfe(v.danfe)}${impl}</tbody></table></div>`;
   const h = await api('/api/atualizacoes?limite=50').catch(() => []);
   $('#atualizacoes').innerHTML = h.map((e) => `<tr><td>${e.quando ? new Date(e.quando).toLocaleString('pt-BR') : ''}</td><td>${esc(e.componente || '')}</td><td>${seloEvento(e.evento)}</td><td>${esc(e.mensagem || '')}</td></tr>`).join('')
     || '<tr><td colspan="4" class="ajuda">Nenhuma verificação registrada ainda.</td></tr>';
+}
+
+function linhaDanfse(d) {
+  const nome = 'Gerador de DANFSe (NFS-e)';
+  const desc = 'Gerador oficial da Receita Federal (calculadora-rtc-gerador-danfse). Gera o PDF do DANFSe a partir do XML da NFS-e.';
+  if (!d || !d.instalado) return `<tr><td>${nome}</td><td>não instalado</td><td>—</td><td>${desc}</td></tr>`;
+  const detalhes = [
+    d.commit ? `Commit <code>${esc(d.commit.slice(0, 7))}</code>` : '',
+    d.dependenciasAtualizadas ? `dependência atualizada por segurança: ${esc(d.dependenciasAtualizadas)}` : '',
+    d.online ? '' : '<span class="selo erro">fora do ar</span>',
+  ].filter(Boolean).join(' · ');
+  const versao = d.versao || (d.commit ? d.commit.slice(0, 7) : 'instalado');
+  return `<tr><td>${nome}</td><td>${esc(versao)}</td><td>—</td><td>${desc}${detalhes ? `<br><span class="ajuda">${detalhes}</span>` : ''}</td></tr>`;
+}
+
+function linhaDanfe(d) {
+  const nome = 'Gerador de DANFE de produto (PHP NFePHP sped-da)';
+  const desc = 'Não é oficial da Receita Federal (a Receita não publica gerador de DANFE de NF-e), mas é o padrão ouro da comunidade: mais de uma década em produção e atualização rápida com as regras da SEFAZ.';
+  if (!d || !d.spedDa) {
+    const php = d && d.php ? `PHP ${esc(d.php)} instalado; falta a biblioteca sped-da.` : 'PHP não encontrado.';
+    return `<tr><td>${nome}</td><td>não instalado</td><td>—</td><td>${desc}<br><span class="ajuda">${php}</span></td></tr>`;
+  }
+  const detalhes = [
+    d.php ? `PHP ${esc(d.php)}` : 'PHP não encontrado',
+    d.spedCommon ? `sped-common ${esc(d.spedCommon)}` : '',
+    d.php && !d.pronto ? '<span class="selo erro">faltam extensões do PHP (dom, gd, mbstring)</span>' : '',
+  ].filter(Boolean).join(' · ');
+  return `<tr><td>${nome}</td><td>${esc(d.spedDa)}</td><td>—</td><td>${desc}<br><span class="ajuda">${detalhes}</span></td></tr>`;
 }
 
 function seloEvento(ev) {
