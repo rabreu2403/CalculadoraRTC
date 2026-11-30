@@ -319,6 +319,24 @@ metatags de prévia de link (Open Graph) com a imagem `api/public/og-imagem.jpg`
 Os logos da SAP e da Receita Federal em `api/public/marcas/` são marcadores provisórios: troque pelos arquivos
 oficiais (mesmo nome) respeitando as regras de uso de cada marca.
 
+## Atualizações não apagam dados (backup e restauração)
+
+Atualizar a aplicação nunca apaga contas, notas, chamados, anexos nem o aceite do termo de uso:
+
+* **Scripts do banco só acrescentam.** Os arquivos de `api/db` rodam a cada atualização e a cada início, e só podem
+  criar tabelas, colunas e índices. Se algum tiver `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, `DELETE`, `UPDATE` que
+  reescreva dados, troca de tipo ou `RENAME`, a aplicação recusa rodá-lo (nada é tocado) e os testes falham
+  (`api/test/protecao-dados.test.js`). As regras para quem mexer no projeto estão no `CLAUDE.md`.
+* **Backup antes de cada atualização.** O `npm run atualizar` copia o banco inteiro para `.backups/banco-<data>.jsonl.gz`
+  antes de preparar as tabelas, e guarda os 10 backups mais novos (`BACKUP_MANTER` muda a quantidade e `BACKUP_DIR`, a
+  pasta). Se o backup falhar, o banco não é atualizado. A pasta `.backups/` fica fora do Git (tem dados pessoais).
+* **Backup a qualquer hora:** `npm run backup`. Para ver os existentes: `npm run backup -- listar`.
+* **Restaurar:** `npm run restaurar -- .backups/banco-AAAAMMDD-HHMMSS.jsonl.gz`. A restauração só acrescenta: o que
+  sumiu volta, e o que ainda existe fica como está (nada é apagado nem sobrescrito). Observação: ela também traz de volta
+  notas que o usuário tenha apagado depois daquele backup.
+
+A exclusão de dados que o próprio usuário escolhe ("Apagar meus dados") continua funcionando normalmente.
+
 ## Publicar no Replit
 
 O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há
@@ -346,8 +364,8 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
    O build e o comando de execução já estão no `.replit`.
 
 **Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar`. Ele baixa a `main`
-(só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou e
-prepara o banco. Os commits "Published your App" que o Replit cria ao publicar também não bloqueiam: eles ficam guardados num branch `replit-publicacoes-<data>` e a `main` volta a ser igual à do GitHub. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
+(só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou, faz um backup do banco
+e só então prepara o banco. Os commits "Published your App" que o Replit cria ao publicar também não bloqueiam: eles ficam guardados num branch `replit-publicacoes-<data>` e a `main` volta a ser igual à do GitHub. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
 (se o GitHub também mudar o `.replit`, vale a versão do GitHub e a sua fica em `.replit.antes-atualizar`). Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
 
 **Primeira atualização com o DANFE (PHP):** o `.replit` passa a pedir o PHP, mas o Shell que já estava aberto
