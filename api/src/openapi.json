@@ -294,8 +294,8 @@
     ],
     "summary": "Encerra a sessão atual",
     "responses": {
-     "204": {
-      "description": "Sessão encerrada"
+     "200": {
+      "description": "{ notasApagadas } (diferente de 0 quando a regra \"apagar ao sair\" está ligada)"
      }
     }
    }
@@ -1251,6 +1251,79 @@
      },
      "403": {
       "description": "Não é administrador"
+     }
+    }
+   }
+  },
+  "/api/conta/limpeza": {
+   "get": {
+    "tags": [
+     "Meus dados"
+    ],
+    "summary": "Regras para apagar os seus dados",
+    "responses": {
+     "200": {
+      "description": "{ diaria, horarioDiario, fuso, aoSair, ultimaExclusao }"
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "Meus dados"
+    ],
+    "summary": "Liga ou desliga as regras (diaria às 23h59 de Brasília, aoSair)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "diaria": {
+          "type": "boolean"
+         },
+         "aoSair": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Regras salvas"
+     }
+    }
+   }
+  },
+  "/api/conta/apagar-dados": {
+   "post": {
+    "tags": [
+     "Meus dados"
+    ],
+    "summary": "Apaga agora todas as suas notas; exige a senha",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "senha": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "{ notasApagadas }"
+     },
+     "401": {
+      "description": "Senha incorreta (nada foi apagado)"
      }
     }
    }

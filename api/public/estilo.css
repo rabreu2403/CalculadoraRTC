@@ -112,6 +112,15 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background
 .mensagem.erro { color: var(--erro); }
 .mensagem.ok { color: var(--ok); }
 .mensagem.aviso { color: var(--alerta); }
+/* Regras para apagar os dados */
+.painel-limpeza { border: 1px solid var(--borda); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.painel-limpeza h3 { margin: 0; font-size: 14px; }
+.painel-limpeza .ajuda { margin: 0; }
+.painel-limpeza .marcar { font-size: 13px; color: var(--texto); }
+.painel-limpeza .linha-form { margin: 4px 0 0; }
+.painel-limpeza .mensagem { margin: 0; }
+button.perigo { background: var(--erro); border-color: var(--erro); }
+button.perigo:hover { background: color-mix(in srgb, var(--erro) 85%, #000); }
 /* Chaves de API */
 .linha-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .linha-form input { flex: 1; min-width: 200px; }

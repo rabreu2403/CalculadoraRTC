@@ -10,6 +10,7 @@ const express = require('express');
 const { pool } = require('./repositorio');
 const email = require('./email');
 const senhas = require('./senha');
+const limpeza = require('./limpeza');
 
 const COOKIE = 'sessao';
 const VALIDADE_SESSAO_DIAS = 30;
@@ -385,9 +386,15 @@ rotas.post('/nova-senha', rota(async (req, res) => {
 
 rotas.post('/sair', rota(async (req, res) => {
   const token = lerToken(req);
-  if (token) await pool.query('DELETE FROM sessao WHERE token_hash=$1', [sha256(token)]);
+  let apagadas = 0;
+  if (token && !token.startsWith(PREFIXO_CHAVE)) {
+    // Quem ligou "apagar ao sair" tem as notas apagadas aqui, antes de encerrar a sessão.
+    const u = await usuarioDaSessao(token);
+    if (u?.apagar_ao_sair) apagadas = await limpeza.apagarDadosDoUsuario(u.id);
+    await pool.query('DELETE FROM sessao WHERE token_hash=$1', [sha256(token)]);
+  }
   res.clearCookie(COOKIE, { path: '/' });
-  res.status(204).end();
+  res.json({ notasApagadas: apagadas });
 }));
 
 rotas.get('/eu', rota(async (req, res) => {
@@ -447,6 +454,39 @@ rotasChaves.delete('/:id', exigirSessao, rota(async (req, res) => {
   res.status(204).end();
 }));
 
+// ---------------------------------------------------------------- Regras para apagar os dados
+
+const rotasConta = express.Router();
+const regrasParaApi = (u) => ({
+  diaria: Boolean(u.apagar_diariamente), horarioDiario: '23:59', fuso: 'America/Sao_Paulo',
+  aoSair: Boolean(u.apagar_ao_sair), ultimaExclusao: u.dados_apagados_em,
+});
+const apagarPorIp = senhas.limitador(10, 15 * 60e3);
+
+rotasConta.get('/limpeza', rota(async (req, res) => res.json(regrasParaApi(req.usuario))));
+
+rotasConta.put('/limpeza', rota(async (req, res) => {
+  const b = req.body || {};
+  const { rows: [u] } = await pool.query(
+    `UPDATE usuario SET apagar_diariamente = coalesce($2, apagar_diariamente), apagar_ao_sair = coalesce($3, apagar_ao_sair)
+      WHERE id=$1 RETURNING *`,
+    [req.usuario.id, typeof b.diaria === 'boolean' ? b.diaria : null, typeof b.aoSair === 'boolean' ? b.aoSair : null]);
+  res.json(regrasParaApi(u));
+}));
+
+/** Apaga agora todas as notas do usuário, confirmando com a senha. */
+rotasConta.post('/apagar-dados', rota(async (req, res) => {
+  if (!apagarPorIp(req.ip)) throw new ErroAcesso(429, 'Muitas tentativas. Aguarde 15 minutos.');
+  const senha = String(req.body?.senha || '');
+  const u = req.usuario;
+  const ok = u.email.toLowerCase() === USUARIO_TESTE.email
+    ? senhaConfere(senha, USUARIO_TESTE.senha)
+    : await senhas.confere(senha, u.senha_hash);
+  if (!ok) throw new ErroAcesso(401, 'Senha incorreta. Nada foi apagado.');
+  const apagadas = await limpeza.apagarDadosDoUsuario(u.id);
+  res.json({ notasApagadas: apagadas });
+}));
+
 // ---------------------------------------------------------------- Administrador
 
 const rotasAdmin = express.Router();
@@ -463,4 +503,4 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
   })));
 }));
 
-module.exports = { rotas, rotasChaves, rotasAdmin, exigirLogin, ErroAcesso };
+module.exports = { rotas, rotasChaves, rotasConta, rotasAdmin, exigirLogin, ErroAcesso };

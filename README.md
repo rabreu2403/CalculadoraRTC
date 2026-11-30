@@ -213,6 +213,21 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   conta, então não grave dados reais nela. Ao apagar o Secret (ou trocar para `false`) e reiniciar,
   ela deixa de entrar e as sessões abertas por ela deixam de valer.
 
+## Apagar os meus dados
+
+Em **Notas salvas → Apagar meus dados** cada usuário define as regras para apagar **as próprias**
+notas e itens (a conta, a senha e as chaves de API continuam):
+
+* **Diariamente às 23h59** (horário de Brasília): pode ser ligado ou desligado. A tarefa roda
+  dentro do próprio app, conferindo a cada minuto (no Replit não há cron); se o app estava parado
+  às 23h59, ela roda assim que ele volta. Com mais de uma instância, só uma executa.
+* **Ao sair da aplicação**: as notas são apagadas quando a pessoa clica em **Sair**. Uma sessão
+  que só expira, sem clicar em Sair, não apaga nada; para garantir, combine com a regra diária.
+* **Sob demanda**: botão "Apagar todos os meus dados agora", que pede a senha para confirmar.
+
+API: `GET`/`PUT /api/conta/limpeza` com `{"diaria": true|false, "aoSair": true|false}` e
+`POST /api/conta/apagar-dados` com `{"senha": "..."}`.
+
 ## API com chave (API_KEY)
 
 Cada usuário cria as próprias chaves na aba **Chaves de API** do simulador. A chave começa com

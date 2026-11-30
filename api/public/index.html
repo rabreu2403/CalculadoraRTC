@@ -152,7 +152,20 @@
         <div class="acoes">
         <label class="so-admin oculto marcar"><input type="checkbox" id="filtro-todos"> Todos os usuários (administrador)</label>
         <select id="filtro-tipo"><option value="">Todas</option><option value="material">Material</option><option value="servico">Serviço</option></select>
+        <button type="button" class="sec" id="abrir-limpeza">Apagar meus dados</button>
         </div>
+      </div>
+      <div id="painel-limpeza" class="oculto painel-limpeza">
+        <h3>Regras para apagar os seus dados</h3>
+        <p class="ajuda">Apaga todas as <strong>suas</strong> notas e itens. A conta, a senha e as chaves de API continuam.</p>
+        <label class="marcar"><input type="checkbox" id="limpeza-diaria"> Apagar diariamente às 23h59 (horário de Brasília)</label>
+        <label class="marcar"><input type="checkbox" id="limpeza-sair"> Apagar ao sair da aplicação (botão Sair)</label>
+        <p class="ajuda" id="limpeza-ultima"></p>
+        <form id="form-apagar" class="linha-form">
+          <input name="senha" type="password" autocomplete="current-password" placeholder="Digite sua senha para confirmar" required>
+          <button type="submit" class="perigo">Apagar todos os meus dados agora</button>
+        </form>
+        <p id="limpeza-msg" class="mensagem" role="status"></p>
       </div>
       <div class="tabela-rolagem"><table class="lista">
         <thead><tr><th>Nº</th><th>Tipo</th><th>Regime</th><th>Data</th><th>Emitente</th><th>Itens</th><th>Base</th><th>Tributos</th><th>Situação</th><th class="col-dono oculto">Usuário</th><th></th></tr></thead>

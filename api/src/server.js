@@ -30,6 +30,7 @@ app.use('/api', (req, res, next) => {
   return auth.exigirLogin(req, res, next);
 });
 app.use('/api/chaves', auth.rotasChaves);
+app.use('/api/conta', auth.rotasConta);
 app.use('/api/admin', auth.rotasAdmin);
 
 /**
@@ -415,7 +416,10 @@ if (require.main === module) {
   // No Replit o banco pode ser preparado à parte (npm run db:migrar) com MIGRAR_AO_INICIAR=false.
   const preparar = process.env.MIGRAR_AO_INICIAR === 'false' ? Promise.resolve() : repo.migrar();
   preparar
-    .then(() => app.listen(config.porta, '0.0.0.0', () => console.log(`Simulador NF ouvindo na porta ${config.porta}`)))
+    .then(() => app.listen(config.porta, '0.0.0.0', () => {
+      console.log(`Simulador NF ouvindo na porta ${config.porta}`);
+      require('./limpeza').iniciarAgendador(); // apaga os dados de quem pediu, todo dia às 23h59 (Brasília)
+    }))
     .catch((e) => { console.error('Falha ao preparar o banco:', e); process.exit(1); });
 }
 

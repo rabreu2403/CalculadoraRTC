@@ -98,8 +98,47 @@ $('#lista-usuarios').addEventListener('click', (ev) => {
   abrirAba('notas');
 });
 $('#sair').addEventListener('click', async () => {
+  if ($('#limpeza-sair').checked && !confirm('Ao sair, todas as suas notas serão apagadas (regra "apagar ao sair"). Continuar?')) return;
   await fetch('/api/auth/sair', { method: 'POST' }).catch(() => {});
   location.href = '/inicio';
+});
+
+// ------------------------------------------------------------------ Regras para apagar os dados
+function msgLimpeza(texto, tipo) { const m = $('#limpeza-msg'); m.textContent = texto || ''; m.className = `mensagem ${tipo || ''}`; }
+function mostrarRegras(r) {
+  $('#limpeza-diaria').checked = r.diaria;
+  $('#limpeza-sair').checked = r.aoSair;
+  $('#limpeza-ultima').textContent = r.ultimaExclusao
+    ? `Última exclusão: ${new Date(r.ultimaExclusao).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.` : '';
+}
+async function carregarRegras() { mostrarRegras(await api('/api/conta/limpeza')); }
+$('#abrir-limpeza').addEventListener('click', () => {
+  $('#painel-limpeza').classList.toggle('oculto');
+  msgLimpeza('');
+  carregarRegras().catch(() => {});
+});
+async function salvarRegra(campo, valor) {
+  try {
+    mostrarRegras(await api('/api/conta/limpeza', { method: 'PUT', body: JSON.stringify({ [campo]: valor }) }));
+    msgLimpeza('Regra salva.', 'ok');
+  } catch (e) { msgLimpeza(e.message, 'erro'); carregarRegras().catch(() => {}); }
+}
+$('#limpeza-diaria').addEventListener('change', (ev) => salvarRegra('diaria', ev.target.checked));
+$('#limpeza-sair').addEventListener('change', (ev) => salvarRegra('aoSair', ev.target.checked));
+$('#form-apagar').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (!confirm('Apagar todas as suas notas agora? Isso não pode ser desfeito.')) return;
+  const botao = f.querySelector('button');
+  botao.disabled = true;
+  try {
+    const r = await api('/api/conta/apagar-dados', { method: 'POST', body: JSON.stringify({ senha: f.senha.value }) });
+    f.senha.value = '';
+    msgLimpeza(`${r.notasApagadas} nota(s) apagada(s).`, 'ok');
+    carregarRegras().catch(() => {});
+    carregarNotas(1);
+    $('#detalhe-nota').innerHTML = '';
+  } catch (e) { msgLimpeza(e.message, 'erro'); } finally { botao.disabled = false; }
 });
 
 // ------------------------------------------------------------------ Abas
@@ -664,6 +703,7 @@ function seloEvento(ev) {
 // ------------------------------------------------------------------ Início
 (async function iniciar() {
   try { await carregarConta(); } catch { return; } // sem sessão: já foi para /entrar.html
+  carregarRegras().catch(() => {});
   form.data.value = hoje();
   verificarSaude();
   setInterval(verificarSaude, 30000);
