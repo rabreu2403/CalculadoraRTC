@@ -271,8 +271,8 @@ rodapé). No cadastro, ele abre num pop-up com rolagem, e o botão "Li e aceito 
 rola até o fim. Sem o aceite, o cadastro não é feito. Ficam gravados na conta a data/hora do aceite, a versão do termo e o IP.
 
 Para mudar o texto: aumente a versão no `<meta name="termo-versao">` e no subtítulo da página, e em `TERMO_VERSAO`
-(`api/src/auth.js`); um teste confere que as duas estão iguais. O cadastro só aceita a versão atual. O trecho ainda entre
-colchetes (endereço da sede) deve ser preenchido pela Blend IT, e o texto deve ser revisado por um advogado antes de publicar. Contas criadas antes continuam entrando
+(`api/src/auth.js`); um teste confere que as duas estão iguais. O cadastro só aceita a versão atual. Os dados da
+empresa (razão social, CNPJ, endereço, contato, DPO e foro) já estão no texto; ele deve ser revisado por um advogado antes de publicar. Contas criadas antes continuam entrando
 normalmente, sem aceite registrado.
 
 ## Página de divulgação (/inicio)
