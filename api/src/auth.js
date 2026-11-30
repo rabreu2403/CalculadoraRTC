@@ -458,6 +458,7 @@ rotasConta.post('/apagar-dados', rota(async (req, res) => {
 
 const rotasAdmin = express.Router();
 rotasAdmin.use((req, res, next) => (req.usuario.admin ? next() : res.status(403).json({ erro: 'Somente o administrador.' })));
+// A conta fixa de teste (123@abc.com) não aparece no painel: nem na lista, nem nos contadores, nem no CSV.
 rotasAdmin.get('/usuarios', rota(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const { rows } = await pool.query(
@@ -465,7 +466,8 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
        FROM usuario u
        LEFT JOIN (SELECT usuario_id, count(*) AS notas, max(atualizada_em) AS ultima_nota FROM nota GROUP BY usuario_id) n
          ON n.usuario_id = u.id
-      ORDER BY u.criado_em DESC`);
+      WHERE lower(u.email) <> $1
+      ORDER BY u.criado_em DESC`, [USUARIO_TESTE.email]);
   res.json(rows.map((u) => ({
     id: u.id,
     empresa: empresaDoEmail(u.email),
@@ -475,7 +477,6 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
     criadoEm: u.criado_em,
     verificadoEm: u.verificado_em,
     admin: ehAdmin(u),
-    teste: String(u.email).toLowerCase() === USUARIO_TESTE.email,
     ultimoLogin: u.ultimo_acesso,
     totalLogins: u.total_logins,
     // A última atividade é a mais recente entre o login, o uso da tela e a última nota alterada.

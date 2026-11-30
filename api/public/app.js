@@ -96,7 +96,7 @@ function mostrarUsuarios() {
   $('#lista-usuarios').innerHTML = lista.map((u) => `<tr>
     <td class="sem-quebra">${u.empresa?.corporativo
     ? `<strong title="${esc(u.empresa.dominio)}">${esc(u.empresa.nome)}</strong>` : `<span class="suave">${esc(u.empresa?.nome || '')}</span>`}</td>
-    <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}${u.teste ? ' <span class="selo alerta">teste</span>' : ''}</td>
+    <td>${esc(u.nome)}${u.admin ? ' <span class="selo">admin</span>' : ''}</td>
     <td><a href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.verificadoEm ? '' : '<br><span class="selo alerta">email não confirmado</span>'}</td>
     <td class="sem-quebra">${esc(u.telefone)}</td>
     <td class="sem-quebra">${dataHora(u.criadoEm)}</td>
