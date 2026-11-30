@@ -39,6 +39,13 @@
       <label>Senha <input name="senha" type="password" autocomplete="new-password" required minlength="10"></label>
       <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" required minlength="10"></label>
       <p class="ajuda dica">Pelo menos 10 caracteres, com 3 destes: letra minúscula, letra maiúscula, número e símbolo.</p>
+      <div class="termo-uso" id="termo-uso">
+        <strong>Termo de uso</strong>
+        <p>Ao criar a conta, você concorda que a Blend IT poderá enviar para o email cadastrado informações relevantes
+          sobre a Reforma Tributária, novidades do mundo SAP e serviços oferecidos pela Blend IT.</p>
+      </div>
+      <label class="marcar aceite"><input name="aceiteTermo" type="checkbox" required>
+        <span>Li e aceito o termo de uso.</span></label>
       <button type="submit">Criar conta e receber código por email</button>
     </form>
 
@@ -142,6 +149,7 @@ $('#form-cadastro').addEventListener('submit', (ev) => {
     try {
       const r = await post('/api/auth/cadastro', {
         nome: f.nome.value, email: f.email.value, telefone: f.telefone.value, senha: f.senha.value, senha2: f.senha2.value,
+        aceiteTermo: f.aceiteTermo.checked,
       });
       pedirCodigo(r);
     } catch (e) {

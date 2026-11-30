@@ -251,9 +251,23 @@ Rotas usadas pela tela: `GET`/`PUT /api/conta/limpeza` com `{"diaria": true|fals
 
 O usuário com o email de `ADMIN_EMAIL` (padrão `roberto.abreu@blendit.com`), depois de confirmar o
 email, vê as notas de **todos** os usuários: em **Notas salvas**, marque "Todos os usuários"; a
-lista de contas fica na aba **Sistema → Usuários** (com o link "ver notas" de cada uma).
+painel de contas fica na aba **Usuários** (só aparece para ele).
 Ele pode abrir, ver o espelho, o XML e o DANFSe de qualquer nota, mas recalcular, alterar e
 excluir continuam só com o dono.
+
+O painel **Usuários** mostra nome, email, telefone, data de criação, aceite do termo de uso (data/hora, versão e IP),
+último login, número de logins, última atividade e a utilização de cada conta: notas salvas hoje, notas criadas,
+simulações, recálculos, importações (XML, DANFE e criação em massa) e documentos gerados (XML, DANFE, DANFSe).
+Os contadores ficam na própria conta (`db/006_painel_admin.sql`), então continuam valendo depois que o usuário
+apaga as notas; começam a contar a partir desta versão. Tem busca, filtros (ativos, sem aceite do termo, email
+não confirmado) e exportação em CSV. Rota: `GET /api/admin/usuarios`.
+
+## Termo de uso
+
+No cadastro, a pessoa precisa marcar "Li e aceito o termo de uso" (a Blend IT poderá enviar emails sobre a
+Reforma Tributária, novidades do mundo SAP e serviços da Blend IT). O texto está em `api/public/entrar.html`;
+a data/hora do aceite, a versão (`TERMO_VERSAO` em `api/src/auth.js`) e o IP ficam gravados na conta. Ao mudar
+o texto, mude também a versão. Contas criadas antes ficam sem aceite registrado e continuam entrando normalmente.
 
 ## Página de divulgação (/inicio)
 

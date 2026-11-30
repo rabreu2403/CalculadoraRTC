@@ -11,6 +11,10 @@ const { pool } = require('./repositorio');
 const email = require('./email');
 const senhas = require('./senha');
 const limpeza = require('./limpeza');
+const uso = require('./uso');
+
+// Termo de uso aceito no cadastro (o texto está em public/entrar.html). Ao mudar o texto, mude a versão.
+const TERMO_VERSAO = '2026-11-30';
 
 const COOKIE = 'sessao';
 const VALIDADE_SESSAO_DIAS = 30;
@@ -39,6 +43,7 @@ function validarCadastro(corpo) {
   const erroSenha = senhas.erroSenha(senha, mail);
   if (erroSenha) erros.push(erroSenha);
   else if (corpo?.senha2 !== undefined && senha !== corpo.senha2) erros.push('As senhas não conferem.');
+  if (corpo?.aceiteTermo !== true) erros.push('Para criar a conta, aceite o termo de uso.');
   if (erros.length) throw new ErroAcesso(400, erros.join(' '), { erros });
   return { nome, email: mail, telefone, senha };
 }
@@ -179,12 +184,15 @@ rotas.post('/cadastro', rota(async (req, res) => {
   const hash = await senhas.gerarHash(dados.senha);
   if (!u) {
     const { rows } = await pool.query(
-      `INSERT INTO usuario (id, nome, email, telefone, senha_hash) VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (lower(email)) DO NOTHING RETURNING *`, [crypto.randomUUID(), dados.nome, dados.email, dados.telefone, hash]);
+      `INSERT INTO usuario (id, nome, email, telefone, senha_hash, termo_aceito_em, termo_versao, termo_ip)
+       VALUES ($1,$2,$3,$4,$5, now(), $6, $7)
+       ON CONFLICT (lower(email)) DO NOTHING RETURNING *`,
+      [crypto.randomUUID(), dados.nome, dados.email, dados.telefone, hash, TERMO_VERSAO, req.ip || null]);
     u = rows[0] || await buscarPorEmail(dados.email);
   } else {
-    const { rows } = await pool.query('UPDATE usuario SET nome=$2, telefone=$3, senha_hash=$4 WHERE id=$1 RETURNING *',
-      [u.id, dados.nome, dados.telefone, hash]);
+    const { rows } = await pool.query(
+      `UPDATE usuario SET nome=$2, telefone=$3, senha_hash=$4, termo_aceito_em=now(), termo_versao=$5, termo_ip=$6
+        WHERE id=$1 RETURNING *`, [u.id, dados.nome, dados.telefone, hash, TERMO_VERSAO, req.ip || null]);
     u = rows[0];
   }
   const envio = await gerarEEnviarCodigo(u);
@@ -222,7 +230,8 @@ rotas.post('/verificar', rota(async (req, res) => {
   }
   await pool.query('UPDATE codigo_verificacao SET usado_em=now() WHERE id=$1', [c.id]);
   const { rows: [ativo] } = await pool.query(
-    'UPDATE usuario SET verificado_em = coalesce(verificado_em, now()), ultimo_acesso=now() WHERE id=$1 RETURNING *', [u.id]);
+    `UPDATE usuario SET verificado_em = coalesce(verificado_em, now()), ultimo_acesso=now(), ultima_atividade=now(),
+            total_logins = total_logins + 1 WHERE id=$1 RETURNING *`, [u.id]);
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
   res.json({ usuario: publico(ativo), expiraEmDias: VALIDADE_SESSAO_DIAS });
@@ -256,7 +265,7 @@ async function entrarComSenha(req, res) {
       throw new ErroAcesso(403, `Confirme o seu email: enviamos um código para ${u.email}.`, { verificar: true, email: u.email, ...envio });
     }
   }
-  await pool.query('UPDATE usuario SET ultimo_acesso=now() WHERE id=$1', [u.id]);
+  await pool.query('UPDATE usuario SET ultimo_acesso=now(), ultima_atividade=now(), total_logins = total_logins + 1 WHERE id=$1', [u.id]);
   const token = await criarSessao(u.id);
   definirCookie(req, res, token);
   res.json({ usuario: publico(u), expiraEmDias: VALIDADE_SESSAO_DIAS });
@@ -392,6 +401,7 @@ function exigirLogin(req, res, next) {
     .then((u) => {
       if (!u) return res.status(401).json({ erro: 'Faça login para continuar.' });
       req.usuario = u;
+      uso.marcarAtividade(u.id);
       next();
     })
     .catch(next);
@@ -435,14 +445,38 @@ rotasConta.post('/apagar-dados', rota(async (req, res) => {
 const rotasAdmin = express.Router();
 rotasAdmin.use((req, res, next) => (req.usuario.admin ? next() : res.status(403).json({ erro: 'Somente o administrador.' })));
 rotasAdmin.get('/usuarios', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const { rows } = await pool.query(
-    `SELECT u.id, u.nome, u.email, u.telefone, u.verificado_em, u.criado_em, u.ultimo_acesso,
-            (SELECT count(*)::int FROM nota n WHERE n.usuario_id=u.id) AS notas
-       FROM usuario u ORDER BY u.criado_em DESC`);
+    `SELECT u.*, coalesce(n.notas, 0)::int AS notas, n.ultima_nota
+       FROM usuario u
+       LEFT JOIN (SELECT usuario_id, count(*) AS notas, max(atualizada_em) AS ultima_nota FROM nota GROUP BY usuario_id) n
+         ON n.usuario_id = u.id
+      ORDER BY u.criado_em DESC`);
   res.json(rows.map((u) => ({
-    id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, verificadoEm: u.verificado_em, criadoEm: u.criado_em,
-    ultimoAcesso: u.ultimo_acesso, notas: u.notas,
+    id: u.id,
+    nome: u.nome,
+    email: u.email,
+    telefone: u.telefone,
+    criadoEm: u.criado_em,
+    verificadoEm: u.verificado_em,
+    admin: ehAdmin(u),
+    teste: String(u.email).toLowerCase() === USUARIO_TESTE.email,
+    ultimoLogin: u.ultimo_acesso,
+    totalLogins: u.total_logins,
+    // A última atividade é a mais recente entre o login, o uso da tela e a última nota alterada.
+    ultimaAtividade: [u.ultima_atividade, u.ultimo_acesso, u.ultima_nota].filter(Boolean)
+      .map((d) => new Date(d)).sort((a, b) => b - a)[0] || null,
+    termo: u.termo_aceito_em ? { aceitoEm: u.termo_aceito_em, versao: u.termo_versao, ip: u.termo_ip } : null,
+    uso: {
+      notasAtuais: u.notas,
+      notasCriadas: u.uso_notas_criadas,
+      simulacoes: u.uso_simulacoes,
+      recalculos: u.uso_recalculos,
+      importacoes: u.uso_importacoes,
+      documentos: u.uso_documentos,
+    },
+    limpeza: { diaria: Boolean(u.apagar_diariamente), aoSair: Boolean(u.apagar_ao_sair), ultimaExclusao: u.dados_apagados_em },
   })));
 }));
 
-module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso };
+module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO };

@@ -129,6 +129,16 @@ button.perigo:hover { background: color-mix(in srgb, var(--erro) 85%, #000); }
 .chave-nova p { margin: 0 0 6px; }
 .chave-nova code { word-break: break-all; font-size: 13px; }
 .marcar { flex-direction: row; align-items: center; gap: 6px; }
+.termo-uso { border: 1px solid var(--borda); background: var(--realce); border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+.termo-uso p { margin: 4px 0 0; color: var(--texto); }
+.aceite { align-items: flex-start; font-size: 13px; color: var(--texto); }
+.aceite input { margin-top: 2px; }
+/* Painel de usuários (administrador) */
+.filtros-usuarios { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.filtros-usuarios input { flex: 1; min-width: 200px; }
+.tabela-usuarios td { font-size: 13px; }
+.tabela-usuarios .sem-quebra { white-space: nowrap; }
+.tabela-usuarios small { color: var(--suave); }
 /* Documentos externos (XML / DANFE) e comparação */
 .importados { display: flex; flex-direction: column; gap: 8px; }
 .importado { border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }

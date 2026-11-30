@@ -17,6 +17,7 @@ const danfe = require('./danfe');
 const importacao = require('./importacao');
 const massa = require('./massa');
 const { comparar } = require('./comparacao');
+const uso = require('./uso');
 
 const app = express();
 app.disable('x-powered-by');
@@ -53,7 +54,7 @@ const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // ---------------------------------------------------------------- Notas
 
 /** Calcula sem gravar. */
-app.post('/api/simular', rota(async (req, res) => {
+app.post('/api/simular', uso.contar('simulacao'), rota(async (req, res) => {
   const nota = normalizarNota(req.body);
   const origem = lerOrigem(req.body);
   const calc = await calcular(nota);
@@ -65,7 +66,7 @@ app.post('/api/simular', rota(async (req, res) => {
 }));
 
 /** Calcula e grava. Com "origem", guarda junto o XML e/ou os dados do DANFE importados. */
-app.post('/api/notas', rota(async (req, res) => {
+app.post('/api/notas', uso.contar('notaCriada'), rota(async (req, res) => {
   const nota = normalizarNota(req.body);
   const origem = lerOrigem(req.body);
   const id = crypto.randomUUID();
@@ -90,7 +91,7 @@ app.get('/api/notas/:id', rota(async (req, res) => {
 }));
 
 /** Substitui os dados da nota e recalcula. */
-app.put('/api/notas/:id', rota(async (req, res) => {
+app.put('/api/notas/:id', uso.contar('recalculo'), rota(async (req, res) => {
   const atual = await carregar(req, res);
   if (!atual) return;
   const nota = normalizarNota(req.body);
@@ -99,7 +100,7 @@ app.put('/api/notas/:id', rota(async (req, res) => {
 }));
 
 /** Recalcula com os mesmos dados (útil depois de uma atualização das calculadoras). */
-app.post('/api/notas/:id/recalcular', rota(async (req, res) => {
+app.post('/api/notas/:id/recalcular', uso.contar('recalculo'), rota(async (req, res) => {
   const atual = await carregar(req, res);
   if (!atual) return;
   const nota = normalizarNota(notaParaEntrada(atual));
@@ -115,7 +116,7 @@ app.delete('/api/notas/:id', rota(async (req, res) => {
 }));
 
 /** XML: NF-e (grupos IBSCBS gerados pela calculadora oficial) ou NFS-e completa para o DANFSe. */
-app.get('/api/notas/:id/xml', rota(async (req, res) => {
+app.get('/api/notas/:id/xml', uso.contar('documento'), rota(async (req, res) => {
   const nota = await carregar(req, res, { comCalculo: true, leitura: true });
   if (!nota) return;
   if (nota.tipo === 'servico') {
@@ -153,7 +154,7 @@ async function xmlNfeCompleto(nota) {
   return gerarXmlNfe(nota, { nomeMunicipio: await nomeMunicipio(nota.uf, nota.municipio), xmlOficial });
 }
 
-app.get('/api/notas/:id/xml-nfe', rota(async (req, res) => {
+app.get('/api/notas/:id/xml-nfe', uso.contar('documento'), rota(async (req, res) => {
   const nota = await carregar(req, res, { comCalculo: true, leitura: true });
   if (!nota) return;
   if (nota.tipo !== 'material') return res.status(422).json({ erro: 'A NF-e completa é só para nota de material. Para serviço, use /api/notas/{id}/xml (NFS-e).' });
@@ -173,7 +174,7 @@ function enviarDanfe(req, res, pdf, nome) {
  * PDF do DANFE (nota de material), gerado com a biblioteca NFePHP sped-da (não há gerador oficial
  * da Receita para o DANFE de NF-e). ?origem=importado usa o XML de NF-e importado na nota.
  */
-app.get('/api/notas/:id/danfe', rota(async (req, res) => {
+app.get('/api/notas/:id/danfe', uso.contar('documento'), rota(async (req, res) => {
   if (req.query.origem === 'importado') {
     if (!UUID.test(req.params.id)) return res.status(404).json({ erro: 'Nota não encontrada' });
     const r = await repo.lerXmlOrigem(req.usuario.id, req.params.id);
@@ -191,13 +192,13 @@ app.get('/api/notas/:id/danfe', rota(async (req, res) => {
 }));
 
 /** DANFE de qualquer XML de NF-e (modelo 55) enviado no corpo, sem gravar nada. */
-app.post('/api/danfe', corpoXml, rota(async (req, res) => {
+app.post('/api/danfe', corpoXml, uso.contar('documento'), rota(async (req, res) => {
   const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
   enviarDanfe(req, res, await danfe.gerarDanfe(xml), 'danfe.pdf');
 }));
 
 /** PDF do DANFSe (somente nota de serviço), gerado pelo serviço oficial. */
-app.get('/api/notas/:id/danfse', rota(async (req, res) => {
+app.get('/api/notas/:id/danfse', uso.contar('documento'), rota(async (req, res) => {
   const nota = await carregar(req, res, { leitura: true });
   if (!nota) return;
   if (nota.tipo !== 'servico') {
@@ -217,13 +218,13 @@ app.get('/api/notas/:id/danfse', rota(async (req, res) => {
 // ---------------------------------------------------------------- Documentos externos (XML e DANFE)
 
 /** Lê um XML de NF-e/NFS-e e devolve os dados para preencher a nota + os valores de cada tag. Não grava nada. */
-app.post('/api/importar/xml', corpoXml, rota(async (req, res) => {
+app.post('/api/importar/xml', corpoXml, uso.contar('importacao'), rota(async (req, res) => {
   const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
   res.json(importacao.lerXml(xml));
 }));
 
 /** Lê o PDF de um DANFE/DANFSe (melhor esforço). Não grava nada. */
-app.post('/api/importar/danfe', corpoPdf, rota(async (req, res) => {
+app.post('/api/importar/danfe', corpoPdf, uso.contar('importacao'), rota(async (req, res) => {
   if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o PDF com Content-Type: application/pdf.' });
   res.json({ danfe: await importacao.lerDanfe(req.body) });
 }));
@@ -243,6 +244,7 @@ app.post('/api/importar/massa', corpoZip, rota(async (req, res) => {
   const zip = massa.abrirZip(req.body); // erros do ZIP saem como JSON comum, antes do NDJSON
   loteEmAndamento.add(dono);
   let cancelado = false;
+  const linhas = [];
   res.on('close', () => { if (!res.writableFinished) cancelado = true; });
   const enviar = (o) => { if (!cancelado) res.write(`${JSON.stringify(o)}\n`); };
   try {
@@ -250,7 +252,6 @@ app.post('/api/importar/massa', corpoZip, rota(async (req, res) => {
     enviar({ tipo: 'inicio', xmls: zip.xmls.length, pdfs: zip.pdfs.length, ignorados: zip.ignorados });
     const { grupos, pdfsSoltos } = await massa.parear(zip, (f) => enviar({ tipo: 'lendo', ...f }));
     const dep = { normalizarNota, calcular, comparar, repo, novoId: () => crypto.randomUUID() };
-    const linhas = [];
     for (const g of grupos) {
       if (cancelado) break;
       const linha = await massa.importarGrupo(dono, g, dep);
@@ -271,6 +272,8 @@ app.post('/api/importar/massa', corpoZip, rota(async (req, res) => {
     enviar({ tipo: 'falha', erro: 'A criação em massa parou por um erro interno. As notas já criadas continuam salvas.' });
   } finally {
     loteEmAndamento.delete(dono);
+    uso.registrar(dono, 'importacao');
+    uso.registrar(dono, 'notaCriada', linhas.filter((l) => l.notaId).length);
     if (!cancelado) res.end();
   }
 }));
@@ -281,7 +284,7 @@ app.get('/api/notas/:id/divergencias', rota(async (req, res) => {
   if (nota) res.json(comparar({ documento: nota.documentoOrigem, espelho: nota, danfe: nota.danfe }));
 }));
 
-app.put('/api/notas/:id/xml-origem', corpoXml, rota(async (req, res) => {
+app.put('/api/notas/:id/xml-origem', corpoXml, uso.contar('importacao'), rota(async (req, res) => {
   const nota = await carregar(req, res);
   if (!nota) return;
   const xml = typeof req.body === 'string' ? req.body : req.body?.xml;
@@ -304,7 +307,7 @@ app.delete('/api/notas/:id/xml-origem', rota(async (req, res) => {
   res.status(204).end();
 }));
 
-app.put('/api/notas/:id/danfe-externo', corpoPdf, rota(async (req, res) => {
+app.put('/api/notas/:id/danfe-externo', corpoPdf, uso.contar('importacao'), rota(async (req, res) => {
   const nota = await carregar(req, res);
   if (!nota) return;
   if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o PDF com Content-Type: application/pdf.' });
