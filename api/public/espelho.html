@@ -27,6 +27,7 @@
     .erro { color: #b3261e; }
     @media print { body { background: #fff; } .folha { margin: 0; width: auto; min-height: 0; padding: 0; } .barra { display: none; } @page { size: A4; margin: 8mm; } }
   </style>
+  <link rel="stylesheet" href="/ajuda.css">
 </head>
 <body>
 <div class="barra"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
@@ -87,5 +88,6 @@
         <div>Calculado por ${esc(n.versoes?.calculadora || '')} ${esc(n.versoes?.versaoApp || '')} (base ${esc(n.versoes?.versaoDb || '')}). Identificador: ${esc(n.id)}</div></div>`;
   });
 </script>
+<script src="/ajuda.js"></script>
 </body>
 </html>

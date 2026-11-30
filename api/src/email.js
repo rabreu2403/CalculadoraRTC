@@ -105,8 +105,21 @@ async function enviarLinkSenha(para, nome, link, validadeMin) {
   console.log(`[email de desenvolvimento] para ${para}: link para nova senha ${link}`);
 }
 
+/** Aviso da central de ajuda (chamado novo, resposta). Devolve false se não houver provedor. */
+async function enviarAviso(para, assunto, texto, link) {
+  const msg = {
+    to: para,
+    subject: assunto,
+    text: `${texto}\n\nAbrir: ${link}\n\nBlend IT · Simulador de Nota Fiscal`,
+    html: `<p style="white-space:pre-wrap">${escapar(texto)}</p>`
+      + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Abrir na aba Ajuda</a></p>`
+      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+  };
+  return enviar(msg);
+}
+
 function escapar(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-module.exports = { enviarCodigo, enviarLinkSenha, provedor };
+module.exports = { enviarCodigo, enviarLinkSenha, enviarAviso, provedor };
