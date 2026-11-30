@@ -97,6 +97,13 @@ Para parar: `docker compose down` (as notas continuam salvas no volume `pgdados`
   salva, a página `/notas/{id}/comparar` (link "comparar" em Notas salvas) permite importar ou trocar o
   XML e o DANFE depois, salvar correções dos valores do DANFE e baixar os arquivos importados.
 * O XML e o PDF importados ficam gravados **na própria nota**, visíveis só para quem é dono dela.
+* **Criação em Massa** (tela Nova nota): envie um **ZIP** com vários XMLs (NF-e e/ou NFS-e) e, se quiser,
+  os PDFs dos DANFEs/DANFSes. Cada XML vira uma nota calculada e salva na sua conta, com o XML e o DANFE
+  guardados. O DANFE é ligado ao XML pela **chave de acesso** lida no PDF; se não houver chave, pelo **nome
+  do arquivo** (`nfe-123.xml` + `danfe-123.pdf`). A tela mostra o andamento e um resumo por arquivo (ok,
+  divergências, erro), com links para comparar e para o espelho. Limites: ZIP de até 50 MB, até 300
+  XMLs/PDFs, 10 MB por arquivo; pastas dentro do ZIP são aceitas e outros arquivos são ignorados.
+  Rota: `POST /api/importar/massa` (corpo `application/zip`, resposta NDJSON com uma linha por arquivo).
 
 ### Sobre as alíquotas
 

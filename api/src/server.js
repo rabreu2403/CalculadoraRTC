@@ -15,6 +15,7 @@ const { gerarXmlNfse } = require('./nfse-xml');
 const { gerarXmlNfe } = require('./nfe-xml');
 const danfe = require('./danfe');
 const importacao = require('./importacao');
+const massa = require('./massa');
 const { comparar } = require('./comparacao');
 
 const app = express();
@@ -22,6 +23,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '8mb' })); // cabe o XML importado junto com a nota
 const corpoXml = express.text({ type: ['application/xml', 'text/xml', 'text/plain', 'application/octet-stream'], limit: '6mb' });
 const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stream'], limit: importacao.MAX_PDF });
+const corpoZip = express.raw({ type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'], limit: massa.MAX_ZIP });
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
 app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
@@ -224,6 +226,53 @@ app.post('/api/importar/xml', corpoXml, rota(async (req, res) => {
 app.post('/api/importar/danfe', corpoPdf, rota(async (req, res) => {
   if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o PDF com Content-Type: application/pdf.' });
   res.json({ danfe: await importacao.lerDanfe(req.body) });
+}));
+
+/**
+ * Criação em Massa: ZIP com vários XMLs (e os PDFs dos DANFEs). Cada XML vira uma nota salva na
+ * conta de quem enviou, com o XML e o DANFE guardados e as divergências calculadas.
+ * Resposta em NDJSON (uma linha JSON por evento) para a tela mostrar o andamento:
+ *   { tipo: "inicio", xmls, pdfs, ignorados } · { tipo: "lendo", arquivo } ·
+ *   { tipo: "arquivo", ...linha do resumo } · { tipo: "fim", resumo, pdfsSemXml }
+ */
+const loteEmAndamento = new Set();
+app.post('/api/importar/massa', corpoZip, rota(async (req, res) => {
+  if (!Buffer.isBuffer(req.body)) return res.status(415).json({ erro: 'Envie o ZIP com Content-Type: application/zip.' });
+  const dono = req.usuario.id;
+  if (loteEmAndamento.has(dono)) return res.status(409).json({ erro: 'Já existe uma criação em massa em andamento na sua conta. Aguarde terminar.' });
+  const zip = massa.abrirZip(req.body); // erros do ZIP saem como JSON comum, antes do NDJSON
+  loteEmAndamento.add(dono);
+  let cancelado = false;
+  res.on('close', () => { if (!res.writableFinished) cancelado = true; });
+  const enviar = (o) => { if (!cancelado) res.write(`${JSON.stringify(o)}\n`); };
+  try {
+    res.status(200).type('application/x-ndjson').set({ 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    enviar({ tipo: 'inicio', xmls: zip.xmls.length, pdfs: zip.pdfs.length, ignorados: zip.ignorados });
+    const { grupos, pdfsSoltos } = await massa.parear(zip, (f) => enviar({ tipo: 'lendo', ...f }));
+    const dep = { normalizarNota, calcular, comparar, repo, novoId: () => crypto.randomUUID() };
+    const linhas = [];
+    for (const g of grupos) {
+      if (cancelado) break;
+      const linha = await massa.importarGrupo(dono, g, dep);
+      linhas.push(linha);
+      enviar({ tipo: 'arquivo', ...linha });
+    }
+    const pdfsSemXml = pdfsSoltos.map((p) => {
+      const chave = String(p.danfe?.chave || '');
+      const repetido = chave && grupos.find((g) => g.pdf && String(g.pdf.danfe?.chave || '') === chave);
+      let motivo = 'nenhum XML do ZIP corresponde a este DANFE (pela chave ou pelo nome do arquivo)';
+      if (p.erro) motivo = `não foi lido: ${p.erro}`;
+      else if (repetido) motivo = `DANFE repetido: a mesma chave já foi ligada a ${repetido.xml.nome.split('/').pop()}`;
+      return { arquivo: p.nome, motivo };
+    });
+    enviar({ tipo: 'fim', resumo: massa.resumir(linhas), pdfsSemXml });
+  } catch (e) {
+    console.error(e);
+    enviar({ tipo: 'falha', erro: 'A criação em massa parou por um erro interno. As notas já criadas continuam salvas.' });
+  } finally {
+    loteEmAndamento.delete(dono);
+    if (!cancelado) res.end();
+  }
 }));
 
 /** Compara nota (XML), espelho (cálculo) e DANFE de uma nota salva. */

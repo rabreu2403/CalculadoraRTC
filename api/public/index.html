@@ -33,11 +33,15 @@
           <div class="acoes">
             <button type="button" class="sec" id="importar-xml">Utilizar dados de XML</button>
             <button type="button" class="sec" id="importar-danfe">Importar DANFE (PDF)</button>
+            <button type="button" id="criacao-massa" title="Um arquivo ZIP com vários XMLs e os PDFs dos DANFEs">Criação em Massa</button>
           </div>
         </div>
         <input type="file" id="arquivo-xml" accept=".xml,application/xml,text/xml" hidden>
         <input type="file" id="arquivo-danfe" accept=".pdf,application/pdf" hidden>
-        <div id="importados" class="importados"><p class="ajuda">Aceita XML de NF-e (com os grupos IBSCBS) ou de NFS-e nacional. O DANFE/DANFSe em PDF é lido automaticamente (melhor esforço) e você pode corrigir os valores.</p></div>
+        <input type="file" id="arquivo-massa" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+        <div id="importados" class="importados"><p class="ajuda">Aceita XML de NF-e (com os grupos IBSCBS) ou de NFS-e nacional. O DANFE/DANFSe em PDF é lido automaticamente (melhor esforço) e você pode corrigir os valores.
+          Em <strong>Criação em Massa</strong>, envie um ZIP com vários XMLs (e, se quiser, os PDFs dos DANFEs): cada XML vira uma nota salva, e o DANFE é ligado ao XML pela chave de acesso ou pelo nome do arquivo.</p></div>
+        <div id="massa" class="massa oculto" aria-live="polite"></div>
       </div>
 
       <div class="cartao">

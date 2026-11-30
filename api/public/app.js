@@ -458,6 +458,113 @@ $('#arquivo-danfe').addEventListener('change', async (ev) => {
   }
 });
 
+// ------------------------------------------------------------------ Criação em Massa (ZIP)
+$('#criacao-massa').addEventListener('click', () => $('#arquivo-massa').click());
+$('#arquivo-massa').addEventListener('change', async (ev) => {
+  const arquivo = ev.target.files[0];
+  ev.target.value = '';
+  if (arquivo) await criarEmMassa(arquivo);
+});
+
+const LIGADO_POR = { chave: 'pela chave de acesso', nome: 'pelo nome do arquivo', 'único': 'único XML e PDF sem par' };
+const SELO_MASSA = { ok: ['ok', 'ok'], divergente: ['alerta', 'divergências'], erro: ['erro', 'erro'] };
+
+async function criarEmMassa(arquivo) {
+  const area = $('#massa');
+  const botao = $('#criacao-massa');
+  const estado = { nome: arquivo.name, total: 0, pdfs: 0, ignorados: [], linhas: [], lendo: null, fim: null, falha: null };
+  const desenhar = () => { area.innerHTML = htmlMassa(estado); };
+  area.classList.remove('oculto');
+  botao.disabled = true;
+  desenhar();
+  try {
+    if (arquivo.size > 50 * 1024 * 1024) throw new Error('O ZIP passa de 50 MB. Divida em lotes menores.');
+    const r = await fetch('/api/importar/massa', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: arquivo });
+    if (r.status === 401) { location.href = `/inicio?volta=${encodeURIComponent(location.pathname)}`; return; }
+    if (!r.ok) {
+      const corpo = await r.json().catch(() => ({}));
+      throw new Error(corpo.erro || `Erro ${r.status}`);
+    }
+    const leitor = r.body.getReader();
+    const dec = new TextDecoder();
+    let resto = '';
+    for (;;) {
+      const { value, done } = await leitor.read();
+      resto += dec.decode(value || new Uint8Array(), { stream: !done });
+      const partes = resto.split('\n');
+      resto = done ? '' : partes.pop();
+      for (const l of partes) {
+        if (!l.trim()) continue;
+        const ev = JSON.parse(l);
+        if (ev.tipo === 'inicio') Object.assign(estado, { total: ev.xmls, pdfs: ev.pdfs, ignorados: ev.ignorados || [] });
+        else if (ev.tipo === 'lendo') estado.lendo = ev.arquivo;
+        else if (ev.tipo === 'arquivo') { estado.lendo = null; estado.linhas.push(ev); }
+        else if (ev.tipo === 'fim') estado.fim = ev;
+        else if (ev.tipo === 'falha') estado.falha = ev.erro;
+      }
+      desenhar();
+      if (done) break;
+    }
+    if (!estado.fim && !estado.falha) estado.falha = 'A conexão caiu antes do fim. As notas já criadas estão em Notas salvas.';
+  } catch (e) {
+    estado.falha = e.message;
+  } finally {
+    botao.disabled = false;
+    desenhar();
+  }
+}
+
+function htmlMassa(s) {
+  const feitos = s.linhas.length;
+  const cab = `<div class="titulo-linha"><h3>Criação em Massa · ${esc(s.nome)}</h3>
+    ${s.fim || s.falha ? '<div class="acoes"><button type="button" class="sec" id="fechar-massa">Fechar</button></div>' : ''}</div>`;
+  let andamento = '';
+  if (!s.fim && !s.falha) {
+    andamento = s.total
+      ? `<p class="ajuda">${s.lendo ? `Lendo o DANFE ${esc(s.lendo.split('/').pop())}…` : `Calculando e salvando: ${feitos} de ${s.total} XML(s)…`}</p><progress max="${s.total}" value="${feitos}"></progress>`
+      : '<p class="ajuda">Enviando e abrindo o ZIP…</p>';
+  }
+  const r = s.fim?.resumo;
+  const resumo = r ? `<div class="massa-resumo">
+      <span class="selo">${r.arquivos} XML(s)</span>
+      <span class="selo ok">${r.criadas} nota(s) criada(s)</span>
+      <span class="selo ok">${r.ok} sem divergência</span>
+      <span class="selo ${r.divergentes ? 'alerta' : ''}">${r.divergentes} com divergências</span>
+      <span class="selo ${r.erros ? 'erro' : ''}">${r.erros} com erro</span>
+      <span class="selo">${r.comDanfe} com DANFE</span></div>` : '';
+  const falha = s.falha ? `<p class="mensagem erro">${esc(s.falha)}</p>` : '';
+  const linhas = s.linhas.map((l) => {
+    const [classe, rotulo] = SELO_MASSA[l.situacao] || ['', l.situacao];
+    const det = [
+      l.erro ? `<p class="det">${esc(l.erro)}</p>` : '',
+      ...(l.detalhes || []).map((d) => `<p class="det">${esc(d)}</p>`),
+      ...(l.avisos || []).map((a) => `<p class="det">⚠ ${esc(a)}</p>`),
+    ].join('');
+    const nomeDanfe = l.danfe ? `${esc(l.danfe.split('/').pop())}${l.ligadoPor ? ` <span class="det">(${esc(LIGADO_POR[l.ligadoPor] || l.ligadoPor)})</span>` : ''}` : '<span class="ajuda">—</span>';
+    return `<tr>
+      <td class="arquivo">${esc(l.xml.split('/').pop())}${l.modelo ? `<p class="det">${esc(l.modelo)}${l.numeroDocumento ? ` nº ${esc(l.numeroDocumento)}` : ''}</p>` : ''}</td>
+      <td class="arquivo">${nomeDanfe}</td>
+      <td>${l.numero ?? '—'}</td>
+      <td><span class="selo ${classe}">${esc(rotulo)}</span>${det ? `<details><summary>detalhes</summary>${det}</details>` : ''}</td>
+      <td class="v">${l.notaId ? `${l.divergencias} de ${l.comparados}` : '—'}</td>
+      <td class="v">${l.totais ? moeda(l.totais.tributos) : '—'}</td>
+      <td class="links">${l.notaId ? `<a href="/notas/${l.notaId}/comparar" target="_blank">comparar</a> <a href="/notas/${l.notaId}/espelho" target="_blank">espelho</a>` : ''}</td>
+    </tr>`;
+  }).join('');
+  const tabela = s.linhas.length ? `<div class="tabela-rolagem"><table class="lista">
+      <thead><tr><th>XML</th><th>DANFE</th><th>Nota</th><th>Situação</th><th>Divergências</th><th>Tributos</th><th></th></tr></thead>
+      <tbody>${linhas}</tbody></table></div>` : '';
+  const soltos = (s.fim?.pdfsSemXml || []).map((p) => `<li>${esc(p.arquivo.split('/').pop())}: ${esc(p.motivo)}</li>`);
+  const ignorados = s.ignorados.map((i) => `<li>${esc(i.nome.split('/').pop())}: ${esc(i.motivo)}</li>`);
+  const extras = soltos.length || ignorados.length
+    ? `<details ${soltos.length ? 'open' : ''}><summary>${soltos.length} DANFE(s) sem XML · ${ignorados.length} arquivo(s) ignorado(s)</summary><ul class="ajuda">${soltos.join('')}${ignorados.join('')}</ul></details>` : '';
+  return cab + andamento + falha + resumo + tabela + extras;
+}
+
+$('#massa').addEventListener('click', (ev) => {
+  if (ev.target.id === 'fechar-massa') { $('#massa').classList.add('oculto'); $('#massa').innerHTML = ''; }
+});
+
 /** Preenche a tela com a nota lida do XML. Devolve avisos do que não deu para preencher. */
 async function preencherFormulario(n) {
   const avisos = [];
