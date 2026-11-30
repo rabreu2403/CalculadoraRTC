@@ -1,0 +1,15 @@
+{
+    "name": "blendit/calculadora-rtc-danfe",
+    "description": "Gera o PDF do DANFE (NF-e modelo 55) com a biblioteca NFePHP sped-da",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.1",
+        "nfephp-org/sped-da": "^1.1.7"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "platform-check": false
+    }
+}

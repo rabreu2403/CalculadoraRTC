@@ -18,6 +18,23 @@ pela **API REST**.
 Os três são compilados **a partir do código-fonte público**, na versão (commit) indicada no `.env`.
 Nenhum código deles foi alterado.
 
+### DANFE de NF-e (produto): NFePHP sped-da
+
+A Receita Federal **não publica gerador oficial** do DANFE de NF-e. Para as notas de material, o PDF é gerado
+com a biblioteca [NFePHP sped-da](https://github.com/nfephp-org/sped-da) (PHP), considerada o **padrão ouro da
+comunidade**: mais de uma década em produção, comunidade gigantesca e rápida atualização com as regras da SEFAZ.
+A tela avisa isso ao lado do botão **DANFE**.
+
+Como a calculadora oficial gera só os grupos IBSCBS (e não a NF-e inteira), a API monta uma **NF-e modelo 55
+completa** (`api/src/nfe-xml.js`): dados da nota (emitente, destinatário, itens, totais) + os grupos `<IBSCBS>`
+e `<IBSCBSTot>` exatamente como o gerador oficial (`/calculadora/xml/generate`) os devolve. ICMS, IPI, PIS e COFINS
+não são simulados e saem zerados. A nota sai em **homologação** (`tpAmb=2`, "sem valor fiscal"), com chave de
+acesso válida no formato, e os valores de CBS/IBS aparecem nas informações do item e nas informações complementares
+(o leiaute atual do DANFE ainda não tem quadro próprio para CBS/IBS).
+
+O Node chama `php api/danfe/gerar.php` (XML pela entrada, PDF pela saída). As dependências PHP ficam fixadas em
+`api/danfe/composer.lock`; para atualizar a sped-da, rode `composer update` em `api/danfe` e mande por pull request.
+
 ## Como funciona
 
 ```
@@ -26,7 +43,8 @@ Nenhum código deles foi alterado.
  Sistemas ───┘          │
    (REST)               ├──► calc-regime-regular   (Java, oficial, SQLite oficial embutido)
                         ├──► calc-simples-nacional (Java, oficial, SQLite oficial embutido)
-                        └──► danfse                (Go, oficial)
+                        ├──► danfse                (Go, oficial)
+                        └──► php api/danfe/gerar.php (DANFE de NF-e, NFePHP sped-da)
 
  atualizador ──► GitHub da Receita: versão nova? compila → testa isolada → implanta → confere → (ou reverte)
 ```
@@ -59,7 +77,9 @@ Para parar: `docker compose down` (as notas continuam salvas no volume `pgdados`
 2. Adicione os itens (ou clique em **Carregar exemplo**). Para material informe o **NCM**; para serviço, o **NBS**.
    O campo **cClassTrib** sugere as classificações vigentes; o CST é preenchido a partir dele.
 3. **Simular sem salvar** mostra o cálculo; **Calcular e salvar nota** grava no banco.
-4. Em **Notas salvas** você reabre, recalcula, exclui, imprime o espelho e baixa o **DANFSe oficial (PDF)** das notas de serviço.
+4. Em **Notas salvas** você reabre, recalcula, exclui, imprime o espelho e baixa o **DANFSe oficial (PDF)** das notas de serviço
+   ou o **DANFE (PDF)** das notas de material (gerado com NFePHP sped-da; não é oficial da Receita, veja acima).
+   Se a nota de material tiver um XML de NF-e importado, aparece também **DANFE do XML importado**.
 5. Em **Sistema** você vê as versões em uso e o histórico do agente de atualização.
 
 ### Importar XML e DANFE de outro sistema e comparar
@@ -117,6 +137,9 @@ curl -X POST http://localhost:3000/api/notas -H 'Content-Type: application/json'
 | DELETE | `/api/notas/{id}` | Exclui |
 | GET | `/api/notas/{id}/xml` | XML (NFS-e completa, ou grupos IBSCBS da NF-e) |
 | GET | `/api/notas/{id}/danfse` | PDF do DANFSe oficial (serviço) |
+| GET | `/api/notas/{id}/danfe` | PDF do DANFE (material), com NFePHP sped-da. `?origem=importado` usa o XML de NF-e importado; `?download` baixa |
+| GET | `/api/notas/{id}/xml-nfe` | NF-e completa (modelo 55, homologação) usada no DANFE |
+| POST | `/api/danfe` | PDF do DANFE de qualquer XML de NF-e enviado no corpo (`Content-Type: application/xml`), sem gravar |
 | GET | `/api/catalogos/...` | UFs, municípios, CST/cClassTrib, NCM, NBS, alíquotas, atividades do Simples |
 | GET | `/api/saude`, `/api/versoes`, `/api/atualizacoes` | Operação |
 
@@ -282,6 +305,8 @@ oficiais (mesmo nome) respeitando as regras de uso de cada marca.
 O repositório já vem configurado para o Replit (`.replit` e a pasta `replit/`). No Replit não há
 Docker, então os scripts baixam o Java 25, o Maven e o Go, compilam as três ferramentas oficiais e
 rodam tudo numa única máquina, com a API/web na porta 5000 (a que o Preview do Replit usa).
+O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` declarados no `.replit`, e o
+`replit/construir.sh` instala a sped-da com o Composer (pasta `api/danfe/vendor`, fora do Git).
 
 1. No Replit: **Create App → Import from GitHub** → escolha `CalculadoraRTC`.
 2. Abra a ferramenta **Database** e crie o banco **PostgreSQL** (o Replit cria a variável `DATABASE_URL`).
@@ -299,6 +324,12 @@ rodam tudo numa única máquina, com a API/web na porta 5000 (a que o Preview do
 (só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou e
 prepara o banco. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
 (se o GitHub também mudar o `.replit`, vale a versão do GitHub e a sua fica em `.replit.antes-atualizar`). Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
+
+**Primeira atualização com o DANFE (PHP):** o `.replit` passa a pedir o PHP, mas o Shell que já estava aberto
+ainda não o enxerga. Por isso o `npm run atualizar` avisa que o PHP será instalado no próximo Run. Basta parar e
+clicar em **Run**: o Replit instala o PHP, o `replit/iniciar.sh` percebe que falta a sped-da e a instala antes de
+subir a aplicação. No painel de status, **DANFE (NFePHP)** fica verde quando está tudo pronto
+(ou confira em `/api/saude`, campo `danfe`). No deploy, o **Redeploy** já faz tudo isso no build.
 
 Versões oficiais usadas: `replit/versoes.env`. Para atualizar, troque o commit ali (por pull request), faça o merge e rode `npm run atualizar`.
 O agente `atualizador/` depende de Docker e não roda no Replit.

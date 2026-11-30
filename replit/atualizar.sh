@@ -74,6 +74,10 @@ else
   mudou() { ! git diff --quiet "$antes" "$depois" -- "$@"; }
   mudou replit/versoes.env && echo "→ replit/versoes.env mudou: o que tiver versão nova será recompilado (pode demorar alguns minutos)."
   mudou api/package.json api/package-lock.json && echo "→ dependências da API mudaram: serão reinstaladas."
+  mudou api/danfe/composer.lock && echo "→ biblioteca do DANFE (NFePHP sped-da) mudou: será reinstalada."
+  if mudou .replit && ! command -v php >/dev/null 2>&1; then
+    echo "→ o .replit agora pede o PHP (DANFE de NF-e). Ele é instalado quando você parar e clicar em Run de novo."
+  fi
 fi
 
 # O construir.sh só recompila o que mudou (cada calculadora guarda a versão com que foi compilada).

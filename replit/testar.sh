@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Teste rápido depois do Run (no Shell do Replit): bash replit/testar.sh
-# Confere a saúde, simula as notas de exemplo e gera um DANFSe.
+# Confere a saúde, simula as notas de exemplo e gera um DANFSe e um DANFE.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL="${URL:-http://localhost:${PORTA:-5000}}"
@@ -21,3 +21,5 @@ for f in nota-material nota-servico nota-simples; do
 done
 id=$(curl -s "${AUTH[@]}" -X POST "$URL/api/notas" -H 'content-type: application/json' --data @atualizador/amostras/nota-servico.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).id))')
 echo "DANFSe: $(curl -s "${AUTH[@]}" -o /dev/null -w '%{http_code} %{content_type}' "$URL/api/notas/$id/danfse")"
+id=$(curl -s "${AUTH[@]}" -X POST "$URL/api/notas" -H 'content-type: application/json' --data @atualizador/amostras/nota-material.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).id))')
+echo "DANFE (NFePHP sped-da): $(curl -s "${AUTH[@]}" -o /dev/null -w '%{http_code} %{content_type}' "$URL/api/notas/$id/danfe")"
