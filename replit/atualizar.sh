@@ -2,7 +2,7 @@
 # Atualiza o Replit com a versão mais nova do GitHub: npm run atualizar
 #   1. baixa a branch main do GitHub (só avança; nunca apaga alterações suas)
 #   2. recompila o que mudou (calculadoras só se replit/versoes.env mudou; dependências da API se o lockfile mudou)
-#   3. prepara o banco (npm run db:migrar)
+#   3. faz um backup do banco (.backups/, guarda os 10 mais novos) e só então prepara o banco (npm run db:migrar)
 # Depois: pare e clique em Run de novo; se a app estiver publicada, clique em Redeploy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -121,6 +121,16 @@ fi
 bash replit/construir.sh
 
 if [ -n "${DATABASE_URL:-}" ]; then
+  # Backup antes de mexer no banco. Se ele falhar, o banco não é tocado (PULAR_BACKUP=1 força seguir sem ele).
+  if ! npm --prefix api run -s db:backup; then
+    if [ "${PULAR_BACKUP:-}" = "1" ]; then
+      echo "→ Backup falhou, mas PULAR_BACKUP=1: seguindo sem backup." >&2
+    else
+      echo "O backup do banco falhou, então o banco NÃO foi atualizado (seus dados estão como estavam)." >&2
+      echo "Veja o erro acima. Para seguir mesmo sem backup: PULAR_BACKUP=1 npm run atualizar" >&2
+      exit 1
+    fi
+  fi
   npm --prefix api run -s db:migrar
 else
   echo "DATABASE_URL não definida: pulei o preparo do banco (crie o PostgreSQL na ferramenta Database)."

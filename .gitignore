@@ -15,3 +15,6 @@ api/Dockerfile.sandbox*
 
 # dependências PHP do DANFE (instaladas pelo replit/construir.sh ou pelo Dockerfile)
 api/danfe/vendor/
+
+# backups do banco (npm run backup / npm run atualizar): têm dados dos usuários, nunca vão para o Git
+.backups/

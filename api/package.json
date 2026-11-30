@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/server.js",
     "db:migrar": "node src/migrar.js",
-    "test": "node --test"
+    "test": "node --test",
+    "db:backup": "node src/backup.js"
   },
   "engines": {
     "node": ">=22"

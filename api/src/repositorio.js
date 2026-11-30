@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Pool } = require('pg');
 const config = require('./config');
+const { verificarPasta } = require('./protecao-migracoes');
 
 const pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
 
 async function migrar() {
   const dir = path.join(__dirname, '..', 'db');
-  const arquivos = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  // Recusa (sem tocar no banco) qualquer script que apague ou reescreva dados de usuário.
+  const arquivos = verificarPasta(dir);
   for (let tentativa = 1; ; tentativa += 1) {
     try {
       for (const f of arquivos) await pool.query(fs.readFileSync(path.join(dir, f), 'utf8'));
