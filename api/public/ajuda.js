@@ -29,7 +29,11 @@
     let corpo = null;
     try { corpo = await r.json(); } catch { /* sem corpo */ }
     if (!r.ok) {
-      const e = new Error(corpo?.erro || (r.status === 413 ? 'Mensagem grande demais.' : `Erro ${r.status}`));
+      let texto = corpo?.erro || (r.status === 413 ? 'Mensagem grande demais.' : `Erro ${r.status}`);
+      if (r.status === 404 && corpo?.erro === 'Recurso não encontrado') {
+        texto = 'A central de ajuda ainda não está ativa no servidor. Atualize e reinicie o app (npm run atualizar, Stop/Run e Redeploy).';
+      }
+      const e = new Error(texto);
       e.status = r.status;
       throw e;
     }
@@ -171,7 +175,9 @@
       mostrarAviso();
       if (resumo.naoLidas !== anterior && abaVisivel()) carregarLista();
     } catch (e) {
-      if (e.status === 401) pararAvisos();
+      if (e.status === 401) { pararAvisos(); return; }
+      // Sem o aviso (servidor ainda na versão antiga, banco fora do ar), o botão aparece mesmo assim.
+      montarFlutuante();
     }
   }
 
