@@ -249,9 +249,11 @@ Rotas usadas pela tela: `GET`/`PUT /api/conta/limpeza` com `{"diaria": true|fals
 
 ## Administrador
 
-O usuário com o email de `ADMIN_EMAIL` (padrão `roberto.abreu@blendit.com`), depois de confirmar o
-email, vê as notas de **todos** os usuários: em **Notas salvas**, marque "Todos os usuários"; a
-painel de contas fica na aba **Usuários** (só aparece para ele).
+O administrador é definido no Secret **`ADMIN_EMAIL`** do Replit: um email, ou vários separados por vírgula
+(ex.: `roberto.abreu@blendit.com, outra.pessoa@blendit.com`). Sem o Secret, vale `roberto.abreu@blendit.com`.
+A mudança vale depois de reiniciar o app (Stop/Run ou `npm run atualizar`); a pessoa precisa ter conta com o
+email confirmado. O administrador vê as notas de **todos** os usuários: em **Notas salvas**, marque "Todos os usuários"; o
+painel de contas fica na aba **Usuários** (só aparece para os administradores).
 Ele pode abrir, ver o espelho, o XML e o DANFSe de qualquer nota, mas recalcular, alterar e
 excluir continuam só com o dono.
 
