@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calculadora RTC: simule CBS e IBS da Reforma Tributária · Blend IT</title>
+  <meta name="description" content="O que é a Reforma Tributária sobre o Consumo, alíquotas e bases de cálculo de CBS, IBS, Imposto Seletivo e IRPJ/CSLL retidos e como simular notas fiscais com a calculadora oficial da Receita Federal. Grátis, online, com perguntas frequentes.">
+  <link rel="canonical" href="{{URL_BASE}}/calculadora-rtc">
+  <meta name="robots" content="index, follow, max-snippet:-1">
+  <meta name="theme-color" content="#0b5cad">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Calculadora RTC: simule CBS e IBS com a calculadora oficial da Receita">
+  <meta property="og:description" content="Reforma Tributária explicada, cálculo de CBS e IBS passo a passo e um simulador gratuito de NF-e e NFS-e.">
+  <meta property="og:url" content="{{URL_BASE}}/calculadora-rtc">
+  <meta property="og:image" content="{{URL_BASE}}/og-imagem.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="stylesheet" href="/inicio.css">
+  <link rel="stylesheet" href="/apresentacao.css">
+
+  <!-- Dados estruturados: os robôs de busca e de IA leem isto sem rodar JavaScript -->
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[
+    {"@type":"WebApplication","name":"Calculadora RTC","alternateName":"Simulador de Nota Fiscal CBS/IBS",
+     "url":"{{URL_BASE}}/calculadora-rtc","applicationCategory":"BusinessApplication","operatingSystem":"Web",
+     "inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
+     "description":"Simulador gratuito de NF-e e NFS-e que calcula CBS, IBS e Imposto Seletivo com a Calculadora de Tributos oficial da Receita Federal.",
+     "publisher":{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}},
+    {"@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"O que é a Calculadora RTC?","acceptedAnswer":{"@type":"Answer","text":"É um simulador online e gratuito, feito pela Blend IT, que calcula CBS, IBS e Imposto Seletivo de notas fiscais de produto (NF-e) e de serviço (NFS-e) usando a Calculadora de Tributos oficial da Receita Federal, publicada em código aberto."}},
+      {"@type":"Question","name":"O que são CBS e IBS?","acceptedAnswer":{"@type":"Answer","text":"São os dois tributos sobre o consumo criados pela Reforma Tributária (EC 132/2023 e LC 214/2025). A CBS é federal e substitui PIS e Cofins. O IBS é de estados e municípios e substitui ICMS e ISS. Os dois têm as mesmas regras e formam um IVA dual."}},
+      {"@type":"Question","name":"Como se calcula o IBS e a CBS de uma nota fiscal?","acceptedAnswer":{"@type":"Answer","text":"Aplica-se a alíquota sobre a base de cálculo, que é o valor da operação sem os próprios CBS e IBS (cálculo por fora). Com a CBS de referência de 11,30%, numa venda de R$ 1.000,00 a CBS é R$ 113,00 e a nota fica em R$ 1.113,00; o comprador toma R$ 113,00 de crédito. Em 2027 e 2028 os 11,30% são destacados como CBS de 11,20% e IBS de 0,10%. Reduções e regimes específicos dependem do CST e da classificação tributária (cClassTrib) de cada item."}},
+      {"@type":"Question","name":"Quando a Reforma Tributária começa a valer?","acceptedAnswer":{"@type":"Answer","text":"Em 2026 há só a fase de teste: CBS de 0,9% e IBS de 0,1% são informados nos campos do XML, sem cobrança do tributo. Em 1º de janeiro de 2027 a CBS passa a ser cobrada (11,20% em 2027 e 2028) e PIS e Cofins acabam. De 2029 a 2032 o ICMS e o ISS caem aos poucos enquanto o IBS sobe. Em 2033 o novo sistema vale por completo."}},
+      {"@type": "Question", "name": "Qual é a alíquota da CBS em 2027?", "acceptedAnswer": {"@type": "Answer", "text": "A alíquota de referência da CBS aprovada pelo TCU em 28/10/2026 é 11,30%, e o Senado pode alterá-la até 15/12/2026. Em 2027 e 2028 a CBS é cobrada a 11,20%, porque 0,10 ponto vai para o IBS (0,05% estadual e 0,05% municipal). A alíquota do IBS pleno ainda é projeção, em torno de 18,57%."}},
+      {"@type": "Question", "name": "Qual é a base de cálculo da CBS e do IBS?", "acceptedAnswer": {"@type": "Answer", "text": "É o valor da operação, com frete, seguro, juros e demais acréscimos, menos descontos incondicionais. A CBS e o IBS são cobrados por fora: não entram na própria base. Durante a transição, ISS e ICMS também ficam fora da base. O Imposto Seletivo, quando houver, entra na base."}},
+      {"@type": "Question", "name": "Qual é a base de cálculo do Imposto Seletivo?", "acceptedAnswer": {"@type": "Answer", "text": "O Imposto Seletivo incide uma única vez, na produção, extração ou importação de bens prejudiciais à saúde ou ao meio ambiente, sobre o valor da operação. Não entra na própria base, não incide na exportação e integra a base da CBS e do IBS. O início depende de regulamentação; até lá esses setores seguem com IPI."}},
+      {"@type": "Question", "name": "A Reforma muda a retenção de IRPJ e CSLL na fonte?", "acceptedAnswer": {"@type": "Answer", "text": "Muda a base. Hoje o tomador retém 1,5% de IRPJ e 1% de CSLL sobre o valor total da nota, com PIS, Cofins e ISS dentro. Com a Reforma, a CBS e o IBS não integram a base dessas retenções; o ISS continua na base até 2033. Numa nota de 2027 de R$ 106.801, a base é R$ 96.241 e a retenção é R$ 2.406 (IRPJ R$ 1.444 e CSLL R$ 962)."}},
+      {"@type": "Question", "name": "O que são RAD e split payment?", "acceptedAnswer": {"@type": "Answer", "text": "No RAD, quem compra recolhe a CBS e o IBS da nota direto ao Fisco e libera o próprio crédito na hora; é opcional desde 1º/1/2027 e não depende do fornecedor. No split payment, o banco separa a CBS e o IBS no momento do pagamento e envia ao Fisco; começa de forma facultativa e gradual a partir de agosto de 2027. O sistema não retém de novo o que já foi pago."}},
+      {"@type":"Question","name":"A Calculadora RTC é gratuita?","acceptedAnswer":{"@type":"Answer","text":"Sim. O cadastro e o uso são gratuitos e não pedem cartão de crédito."}},
+      {"@type":"Question","name":"A Calculadora RTC usa o cálculo oficial da Receita Federal?","acceptedAnswer":{"@type":"Answer","text":"Sim. O cálculo é feito pelas calculadoras oficiais da Receita Federal (regime regular e Simples Nacional), compiladas do código público sem alterações e atualizadas quando a Receita publica uma versão nova. O simulador não é um serviço da Receita."}},
+      {"@type":"Question","name":"Posso conferir as notas emitidas pelo meu SAP ou outro ERP?","acceptedAnswer":{"@type":"Answer","text":"Sim. Importe o XML ou o PDF do DANFE da nota emitida e o simulador compara, item a item, os valores de CBS e IBS do ERP com os da calculadora oficial, apontando as divergências. Também é possível enviar um arquivo ZIP com várias notas de uma vez."}},
+      {"@type":"Question","name":"O simulador gera DANFE e DANFSe?","acceptedAnswer":{"@type":"Answer","text":"Sim. Para notas de serviço gera o DANFSe com o gerador oficial da Receita. Para notas de produto gera o DANFE com a biblioteca NFePHP sped-da, porque a Receita não publica gerador oficial de DANFE. Nenhum documento gerado tem validade fiscal."}},
+      {"@type":"Question","name":"Funciona para empresas do Simples Nacional?","acceptedAnswer":{"@type":"Answer","text":"Sim. O simulador também roda a calculadora oficial do Simples Nacional da Receita Federal."}},
+      {"@type":"Question","name":"Meus dados ficam seguros?","acceptedAnswer":{"@type":"Answer","text":"Cada usuário só vê as próprias notas. Você pode apagar seus dados quando quiser: na hora, ao sair ou todo dia às 23h59."}},
+      {"@type":"Question","name":"Como falo com um especialista em SAP sobre a Reforma Tributária?","acceptedAnswer":{"@type":"Answer","text":"Use o botão Falar com um especialista e deixe nome, telefone e email corporativo. Um especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato."}}
+    ]}
+  ]}
+  </script>
+</head>
+<body class="inicio">
+
+<header class="ini-topo">
+  <a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <nav class="ini-nav">
+    <a href="#reforma">Reforma Tributária</a>
+    <a href="#bases">Bases de cálculo</a>
+    <a href="#recursos">O que a ferramenta faz</a>
+    <a href="#perguntas">Perguntas frequentes</a>
+    <a class="botao sec" href="/entrar.html">Entrar</a>
+  </nav>
+</header>
+
+<main>
+  <section class="ini-hero">
+    <p class="selo">Grátis · usa a calculadora oficial da Receita Federal</p>
+    <h1>Calculadora RTC: simule <span>CBS e IBS</span> da Reforma Tributária nas suas notas fiscais</h1>
+    <p class="ini-sub">Entenda o que muda com a Reforma Tributária sobre o Consumo, veja como o IBS e a CBS são calculados
+      e teste suas notas de produto (NF-e) e de serviço (NFS-e) com o mesmo motor de cálculo publicado pela Receita.</p>
+    <div class="ini-cta">
+      <a class="botao grande" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
+      <a class="botao grande sec" href="/inicio#especialistas">Falar com um especialista</a>
+    </div>
+    <ul class="ini-provas">
+      <li>Sem cartão de crédito</li>
+      <li>Regime regular e Simples Nacional</li>
+      <li>Suas notas só você vê</li>
+    </ul>
+  </section>
+
+  <section class="apr-resumo" aria-labelledby="resumo-titulo">
+    <h2 id="resumo-titulo">Resposta rápida</h2>
+    <p>A <strong>Calculadora RTC</strong> é um simulador online e gratuito, feito pela Blend IT, que calcula
+      <strong>CBS, IBS e Imposto Seletivo</strong> de NF-e e NFS-e com a <strong>Calculadora de Tributos oficial da Receita
+      Federal</strong>. Ela mostra a memória de cálculo de cada item, gera XML, DANFE e DANFSe de simulação e compara as notas
+      emitidas pelo seu SAP ou outro ERP com o cálculo oficial.</p>
+  </section>
+
+  <ul class="apr-indice" aria-label="Nesta página">
+    <li><a href="#reforma">O que é a Reforma</a></li>
+    <li><a href="#cronograma">Cronograma</a></li>
+    <li><a href="#calculo">Como calcular</a></li>
+    <li><a href="#bases">Bases de cálculo</a></li>
+    <li><a href="#recursos">Recursos</a></li>
+    <li><a href="#como-usar">Como usar</a></li>
+    <li><a href="#perguntas">Perguntas frequentes</a></li>
+  </ul>
+
+  <section id="reforma" class="ini-secao">
+    <h2>O que é a Reforma Tributária sobre o Consumo</h2>
+    <div class="apr-texto">
+      <p>A Reforma Tributária, aprovada pela <strong>Emenda Constitucional 132/2023</strong> e regulamentada pela
+        <strong>Lei Complementar 214/2025</strong>, troca cinco tributos sobre o consumo por um <strong>IVA dual</strong>:
+        a CBS, federal, e o IBS, de estados e municípios. Os dois têm a mesma base e as mesmas regras, são cobrados
+        <strong>por fora</strong> do preço e dão crédito amplo ao longo da cadeia (não cumulatividade plena). O IBS passa a
+        ser devido no <strong>destino</strong>, onde está o comprador.</p>
+    </div>
+    <div class="apr-tabela">
+      <table>
+        <thead><tr><th>Novo tributo</th><th>Quem cobra</th><th>Substitui</th></tr></thead>
+        <tbody>
+          <tr><td>CBS · Contribuição sobre Bens e Serviços</td><td>União</td><td>PIS e Cofins</td></tr>
+          <tr><td>IBS · Imposto sobre Bens e Serviços</td><td>Estados, DF e municípios</td><td>ICMS e ISS</td></tr>
+          <tr><td>IS · Imposto Seletivo</td><td>União</td><td>Parte do IPI, sobre itens prejudiciais à saúde ou ao meio ambiente</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="apr-sub">Alíquotas</h3>
+    <div class="apr-exemplo">
+      <div class="destaque"><span>CBS de referência</span><strong>11,30%</strong></div>
+      <div><span>CBS em 2027 e 2028</span><strong>11,20%</strong></div>
+      <div><span>IBS em 2027 e 2028</span><strong>0,10%</strong></div>
+      <div><span>IBS pleno (projeção)</span><strong>18,57%</strong></div>
+    </div>
+    <div class="apr-texto">
+      <p>O TCU aprovou em 28/10/2026 a alíquota de referência da CBS de <strong>11,30%</strong>. O Senado pode aprovar outra até
+        15/12/2026; se não aprovar, fica valendo a do TCU. Em 2027 e 2028 a CBS é reduzida em 0,10 ponto (11,20%) e esse 0,10%
+        vai para o IBS (0,05% estadual e 0,05% municipal), então a carga total continua 11,30%. A alíquota do IBS pleno ainda é
+        <strong>projeção de mercado</strong> e deve ser conhecida em 2028.</p>
+    </div>
+
+    <h3 class="apr-sub">Termos que você vai ouvir</h3>
+    <div class="apr-tabela">
+      <table>
+        <thead><tr><th>Termo</th><th>O que é</th></tr></thead>
+        <tbody>
+          <tr><td>Crédito amplo</td><td>CBS e IBS pagos nas compras viram crédito para abater das vendas, desde que o imposto da nota tenha sido pago.</td></tr>
+          <tr><td>CGIBS</td><td>Comitê Gestor do IBS: arrecada o IBS e distribui a estados e municípios.</td></tr>
+          <tr><td>RAD</td><td>Recolhimento pelo adquirente: quem compra pode pagar a CBS e o IBS da nota direto ao Fisco e libera o próprio crédito na hora. É opcional e não depende do fornecedor.</td></tr>
+          <tr><td>Split payment</td><td>No pagamento (Pix, boleto, cartão, TED), o banco separa a CBS e o IBS e envia direto ao Fisco; o fornecedor recebe o valor líquido. Começa de forma facultativa e gradual a partir de ago/2027.</td></tr>
+          <tr><td>Apuração assistida</td><td>A Receita (CBS) e o CGIBS (IBS) montam a apuração do mês com as notas e os pagamentos. A empresa confere, ajusta e paga; sem resposta no prazo, o saldo do Fisco vale como correto.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="cronograma" class="ini-secao">
+    <h2>Cronograma da transição</h2>
+    <div class="apr-tabela">
+      <table>
+        <thead><tr><th>Ano</th><th>O que acontece</th></tr></thead>
+        <tbody>
+          <tr><td>2026</td><td>Ano de teste: CBS de 0,9% e IBS de 0,1% aparecem <strong>só como destaque nos campos do XML</strong>, sem qualquer cobrança do tributo. Serve para as empresas ajustarem ERP e documentos fiscais. Até 31/12/2026 a nota sem o grupo IBSCBS não é rejeitada.</td></tr>
+          <tr><td>Out/2026</td><td>Em 28/10/2026 o TCU aprova a alíquota de referência da CBS: 11,30%.</td></tr>
+          <tr><td>Dez/2026</td><td>O Senado tem até 15/12/2026 para aprovar uma nova alíquota de CBS. Se não aprovar, fica valendo a alíquota de referência de 11,30% aprovada pelo TCU.</td></tr>
+          <tr><td>1º/1/2027</td><td>A CBS passa a ser cobrada (11,20%) e PIS e Cofins deixam de existir. IBS de 0,10%. O NBS passa a ser exigido na NFS-e e o RAD fica disponível para quem compra.</td></tr>
+          <tr><td>Ago/2027</td><td>Split payment começa de forma facultativa e gradual, com uso obrigatório no B2B projetado para 2028.</td></tr>
+          <tr><td>2029 a 2032</td><td>ICMS e ISS ficam em 90%, 80%, 70% e 60% da alíquota atual, e o IBS sobe para 10%, 20%, 30% e 40% da alíquota cheia. A CBS volta a 11,30%.</td></tr>
+          <tr><td>2033</td><td>ICMS e ISS deixam de existir e o IBS vale por completo.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="apr-nota">O Imposto Seletivo está previsto na LC 214/2025, mas depende de regulamentação (há MP e PEC em discussão); até ele valer, os setores alcançados seguem com IPI. Resumo informativo: confira sempre a legislação vigente.</p>
+  </section>
+
+  <section id="calculo" class="ini-secao">
+    <h2>Como o IBS e a CBS são calculados</h2>
+    <ol class="apr-passos">
+      <li><strong>Classifique o item.</strong> NCM para produto ou NBS para serviço, e a classificação tributária
+        (<strong>cClassTrib</strong>), que define o CST e se há redução de alíquota, isenção ou regime específico.</li>
+      <li><strong>Monte a base de cálculo.</strong> É o valor da operação, com frete, seguro e demais acréscimos, menos descontos
+        incondicionais. A base <strong>não inclui</strong> a própria CBS e o IBS (cálculo por fora).</li>
+      <li><strong>Aplique as alíquotas.</strong> CBS federal, IBS estadual e IBS municipal do local de destino, com as reduções
+        da classificação (por exemplo, 30% ou 60%).</li>
+      <li><strong>Destaque na nota.</strong> Os valores vão para os grupos <code>IBSCBS</code> e <code>IBSCBSTot</code> do XML
+        da NF-e ou da NFS-e, e geram crédito para o comprador.</li>
+    </ol>
+    <p><strong>Exemplo com a CBS de 11,30%</strong>, venda de R$ 1.000,00 sem redução:</p>
+    <div class="apr-exemplo">
+      <div><span>Base de cálculo</span><strong>R$ 1.000,00</strong></div>
+      <div><span>CBS (11,30%)</span><strong>R$ 113,00</strong></div>
+      <div class="destaque"><span>Valor da nota</span><strong>R$ 1.113,00</strong></div>
+      <div><span>Crédito do comprador</span><strong>R$ 113,00</strong></div>
+    </div>
+    <p class="apr-nota">Em 2027 e 2028 esses 11,30% são destacados como CBS de 11,20% (R$ 112,00) e IBS de 0,10% (R$ 1,00). A partir de 2029 o IBS
+      sobe aos poucos sobre a mesma base. Em 2026 os valores de CBS (0,9%) e IBS (0,1%) são <strong>apenas informados nos campos do XML</strong>,
+      sem cobrança do tributo.</p>
+    <p class="apr-nota">Na Calculadora RTC esse passo a passo é feito pela calculadora oficial, que devolve a memória de cálculo e a base legal de cada item.</p>
+  </section>
+
+  <section id="bases" class="ini-secao">
+    <h2>Bases de cálculo: CBS, IBS, IS e IRPJ/CSLL retidos</h2>
+    <div class="apr-tabela">
+      <table>
+        <thead><tr><th>Tributo</th><th>Base de cálculo</th></tr></thead>
+        <tbody>
+          <tr><td>CBS e IBS</td><td>Valor da operação, com frete, seguro, juros e demais acréscimos, menos descontos incondicionais. <strong>Por fora:</strong>
+            a CBS e o IBS não entram na própria base. Na transição, ISS e ICMS também ficam fora da base. O Imposto Seletivo, quando houver, entra na base.</td></tr>
+          <tr><td>IS · Imposto Seletivo</td><td>Valor da operação na produção, extração ou importação, cobrado uma única vez. Não entra na própria base e não incide na exportação.</td></tr>
+          <tr><td>ISS (até 2032)</td><td>Valor do serviço sem a CBS e o IBS. É o único tributo antigo que continua na nota de serviço até ser extinto em 2033.</td></tr>
+          <tr><td>IRPJ e CSLL retidos</td><td>Hoje: valor total da nota (com PIS, Cofins e ISS dentro), com retenção de 1,5% de IRPJ e 1% de CSLL.
+            Com a Reforma: valor da nota <strong>sem</strong> a CBS e o IBS. O ISS continua na base até 2033.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="apr-sub">Exemplo: nota de serviço de R$ 100.000 hoje e em 2027</h3>
+    <p class="apr-texto">Mesmo preço líquido (R$ 93.450), ISS de 2,90%. O valor cheio da nota sobe, mas o tomador passa a ter crédito e o custo efetivo cai.</p>
+    <div class="apr-tabela">
+      <table class="apr-num">
+        <thead><tr><th></th><th>Hoje (2026)</th><th>Em 2027</th></tr></thead>
+        <tbody>
+          <tr><td>Preço líquido</td><td>R$ 93.450</td><td>R$ 93.450</td></tr>
+          <tr><td>PIS e Cofins (3,65%)</td><td>R$ 3.650</td><td>—</td></tr>
+          <tr><td>ISS (2,90%)</td><td>R$ 2.900</td><td>R$ 2.791</td></tr>
+          <tr><td>CBS (11,20%)</td><td>—</td><td>R$ 10.466</td></tr>
+          <tr><td>IBS (0,10%)</td><td>—</td><td>R$ 93</td></tr>
+          <tr class="apr-total"><td>Valor da nota</td><td>R$ 100.000</td><td>R$ 106.801</td></tr>
+          <tr><td>Crédito do tomador</td><td>R$ 0</td><td>R$ 10.560 (9,89%)</td></tr>
+          <tr class="apr-total"><td>Custo efetivo para o tomador</td><td>R$ 100.000</td><td>R$ 96.241 (−3,8%)</td></tr>
+          <tr><td>Base do IRPJ e da CSLL retidos</td><td>R$ 100.000</td><td>R$ 96.241</td></tr>
+          <tr><td>IRPJ retido (1,5%)</td><td>R$ 1.500</td><td>R$ 1.444</td></tr>
+          <tr><td>CSLL retida (1%)</td><td>R$ 1.000</td><td>R$ 962</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="apr-nota">Exemplo ilustrativo com CBS de 11,20% e IBS de 0,10% (2027). A alíquota da CBS ainda pode ser alterada pelo Senado até 15/12/2026.
+      CBS e IBS calculados sobre o preço líquido; ISS sobre o valor do serviço sem CBS e IBS.</p>
+  </section>
+
+  <section id="recursos" class="ini-secao">
+    <h2>O que a Calculadora RTC faz</h2>
+    <div class="ini-cards apr-cards">
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">🧮</div>
+        <h3>Simulação de nota fiscal</h3>
+        <p>Monte notas de produto (NF-e) e de serviço (NFS-e) com quantos itens quiser, no regime regular ou no Simples Nacional.
+          Veja CBS, IBS (UF e município) e IS por item, com a memória de cálculo oficial.</p>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">📄</div>
+        <h3>XML, DANFE e DANFSe</h3>
+        <p>Gere o XML com os grupos IBSCBS, o DANFSe pelo gerador oficial da Receita e o DANFE da NF-e (NFePHP sped-da),
+          todos em homologação e sem validade fiscal.</p>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">🔍</div>
+        <h3>Comparação com o seu ERP</h3>
+        <p>Importe o XML ou o PDF do DANFE de uma nota emitida pelo SAP ou outro ERP. O simulador recalcula e aponta, item a item,
+          onde os valores divergem do cálculo oficial.</p>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">📦</div>
+        <h3>Importação em massa</h3>
+        <p>Envie um ZIP com vários XMLs e os PDFs dos DANFEs. Cada XML vira uma nota salva, ligada ao seu DANFE pela chave de acesso,
+          pronta para comparar.</p>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">🔄</div>
+        <h3>Sempre na versão oficial</h3>
+        <p>As calculadoras da Receita são compiladas do código público, sem alterações, e atualizadas quando sai uma versão nova,
+          com tabelas oficiais de NCM, NBS, CST, cClassTrib e alíquotas.</p>
+      </article>
+      <article class="cartao">
+        <div class="icone" aria-hidden="true">💬</div>
+        <h3>Falar com um especialista</h3>
+        <p>Dúvida sobre um caso real? Especialistas Blend IT no motor de cálculo do SAP ajudam a entender a diferença entre o que o
+          SAP calcula e o que a calculadora oficial espera.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="como-usar" class="ini-secao">
+    <h2>Como usar em 4 passos</h2>
+    <ol class="apr-passos">
+      <li>Crie sua conta grátis com o seu email.</li>
+      <li>Escolha produto ou serviço, regime, data, UF e município da operação.</li>
+      <li>Adicione os itens com NCM ou NBS e cClassTrib, ou importe o XML ou DANFE de uma nota existente.</li>
+      <li>Veja o resultado, salve a nota, baixe o XML e o DANFE ou DANFSe e compare com o seu ERP.</li>
+    </ol>
+  </section>
+
+  <section id="especialistas" class="ini-secao ini-especialistas">
+    <div>
+      <h2>Especialistas Blend IT no motor de cálculo do SAP</h2>
+      <p>Nosso time trabalha com a tributação no SAP no dia a dia. Traga o seu caso e a gente ajuda a ajustar o ERP para a Reforma.</p>
+      <ul class="ini-lista">
+        <li><strong>Recebimento de notas (MM):</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
+        <li><strong>Emissão de notas (SD e MM):</strong> faturamento de vendas e serviços, CST, cClassTrib e grupos IBSCBS no XML.</li>
+      </ul>
+      <a class="botao grande" href="/inicio#especialistas">Falar com um especialista</a>
+    </div>
+  </section>
+
+  <section id="perguntas" class="ini-secao">
+    <h2>Perguntas frequentes</h2>
+    <div class="apr-faq">
+      <details open>
+        <summary>O que é a Calculadora RTC?</summary>
+        <div class="resp"><p>É um simulador online e gratuito, feito pela Blend IT, que calcula CBS, IBS e Imposto Seletivo de notas
+          fiscais de produto (NF-e) e de serviço (NFS-e) usando a Calculadora de Tributos oficial da Receita Federal, publicada em código aberto.</p></div>
+      </details>
+      <details>
+        <summary>O que são CBS e IBS?</summary>
+        <div class="resp"><p>São os dois tributos sobre o consumo criados pela Reforma Tributária (EC 132/2023 e LC 214/2025).
+          A CBS é federal e substitui PIS e Cofins. O IBS é de estados e municípios e substitui ICMS e ISS. Os dois têm as mesmas
+          regras e formam um IVA dual.</p></div>
+      </details>
+      <details>
+        <summary>Como se calcula o IBS e a CBS de uma nota fiscal?</summary>
+        <div class="resp"><p>Aplica-se a alíquota sobre a base de cálculo, que é o valor da operação sem os próprios CBS e IBS
+          (cálculo por fora). Com a CBS de referência de 11,30%, numa venda de R$ 1.000,00 a CBS é R$ 113,00 e a nota fica em
+          R$ 1.113,00; o comprador toma R$ 113,00 de crédito. Em 2027 e 2028 os 11,30% são destacados como CBS de 11,20% e IBS de 0,10%.</p><p>Reduções e regimes específicos dependem do CST e da classificação tributária (cClassTrib) de cada item.</p></div>
+      </details>
+      <details>
+        <summary>Quando a Reforma Tributária começa a valer?</summary>
+        <div class="resp"><p>Em 2026 há só a fase de teste: CBS de 0,9% e IBS de 0,1% são informados nos campos do XML, sem cobrança do tributo. Em 1º de janeiro de 2027
+          a CBS passa a ser cobrada (11,20% em 2027 e 2028) e PIS e Cofins acabam. De 2029 a 2032 o ICMS e o ISS caem aos poucos
+          enquanto o IBS sobe. Em 2033 o novo sistema vale por completo.</p></div>
+      </details>
+      <details>
+        <summary>Qual é a alíquota da CBS em 2027?</summary>
+        <div class="resp"><p>A alíquota de referência da CBS aprovada pelo TCU em 28/10/2026 é 11,30%, e o Senado pode alterá-la até 15/12/2026. Em 2027 e 2028 a CBS é cobrada a 11,20%, porque 0,10 ponto vai para o IBS (0,05% estadual e 0,05% municipal). A alíquota do IBS pleno ainda é projeção, em torno de 18,57%.</p></div>
+      </details>
+      <details>
+        <summary>Qual é a base de cálculo da CBS e do IBS?</summary>
+        <div class="resp"><p>É o valor da operação, com frete, seguro, juros e demais acréscimos, menos descontos incondicionais. A CBS e o IBS são cobrados por fora: não entram na própria base. Durante a transição, ISS e ICMS também ficam fora da base. O Imposto Seletivo, quando houver, entra na base.</p></div>
+      </details>
+      <details>
+        <summary>Qual é a base de cálculo do Imposto Seletivo?</summary>
+        <div class="resp"><p>O Imposto Seletivo incide uma única vez, na produção, extração ou importação de bens prejudiciais à saúde ou ao meio ambiente, sobre o valor da operação. Não entra na própria base, não incide na exportação e integra a base da CBS e do IBS. O início depende de regulamentação; até lá esses setores seguem com IPI.</p></div>
+      </details>
+      <details>
+        <summary>A Reforma muda a retenção de IRPJ e CSLL na fonte?</summary>
+        <div class="resp"><p>Muda a base. Hoje o tomador retém 1,5% de IRPJ e 1% de CSLL sobre o valor total da nota, com PIS, Cofins e ISS dentro. Com a Reforma, a CBS e o IBS não integram a base dessas retenções; o ISS continua na base até 2033. Numa nota de 2027 de R$ 106.801, a base é R$ 96.241 e a retenção é R$ 2.406 (IRPJ R$ 1.444 e CSLL R$ 962).</p></div>
+      </details>
+      <details>
+        <summary>O que são RAD e split payment?</summary>
+        <div class="resp"><p>No RAD, quem compra recolhe a CBS e o IBS da nota direto ao Fisco e libera o próprio crédito na hora; é opcional desde 1º/1/2027 e não depende do fornecedor. No split payment, o banco separa a CBS e o IBS no momento do pagamento e envia ao Fisco; começa de forma facultativa e gradual a partir de agosto de 2027. O sistema não retém de novo o que já foi pago.</p></div>
+      </details>
+      <details>
+        <summary>A Calculadora RTC é gratuita?</summary>
+        <div class="resp"><p>Sim. O cadastro e o uso são gratuitos e não pedem cartão de crédito.</p></div>
+      </details>
+      <details>
+        <summary>A Calculadora RTC usa o cálculo oficial da Receita Federal?</summary>
+        <div class="resp"><p>Sim. O cálculo é feito pelas calculadoras oficiais da Receita Federal (regime regular e Simples Nacional),
+          compiladas do código público sem alterações e atualizadas quando a Receita publica uma versão nova. O simulador não é um
+          serviço da Receita.</p></div>
+      </details>
+      <details>
+        <summary>Posso conferir as notas emitidas pelo meu SAP ou outro ERP?</summary>
+        <div class="resp"><p>Sim. Importe o XML ou o PDF do DANFE da nota emitida e o simulador compara, item a item, os valores de
+          CBS e IBS do ERP com os da calculadora oficial, apontando as divergências. Também é possível enviar um arquivo ZIP com
+          várias notas de uma vez.</p></div>
+      </details>
+      <details>
+        <summary>O simulador gera DANFE e DANFSe?</summary>
+        <div class="resp"><p>Sim. Para notas de serviço gera o DANFSe com o gerador oficial da Receita. Para notas de produto gera o
+          DANFE com a biblioteca NFePHP sped-da, porque a Receita não publica gerador oficial de DANFE. Nenhum documento gerado tem
+          validade fiscal.</p></div>
+      </details>
+      <details>
+        <summary>Funciona para empresas do Simples Nacional?</summary>
+        <div class="resp"><p>Sim. O simulador também roda a calculadora oficial do Simples Nacional da Receita Federal.</p></div>
+      </details>
+      <details>
+        <summary>Meus dados ficam seguros?</summary>
+        <div class="resp"><p>Cada usuário só vê as próprias notas. Você pode apagar seus dados quando quiser: na hora, ao sair ou
+          todo dia às 23h59.</p></div>
+      </details>
+      <details>
+        <summary>Como falo com um especialista em SAP sobre a Reforma Tributária?</summary>
+        <div class="resp"><p>Use o botão <strong>Falar com um especialista</strong> e deixe nome, telefone e email corporativo. Um
+          especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato.</p></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="apr-final">
+    <h2>Teste suas notas com o cálculo oficial</h2>
+    <p>Crie sua conta em menos de um minuto e simule a primeira nota agora.</p>
+    <a class="botao grande" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
+  </section>
+</main>
+
+<footer class="ini-rodape">
+  <p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
+  <p class="apr-atualizado">Página atualizada em <time datetime="2026-12-01">1º de dezembro de 2026</time>.</p>
+  <p>Simulador independente desenvolvido pela Blend IT. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
+    pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
+  <p>SAP e o selo SAP Silver Partner são marcas registradas da SAP SE na Alemanha e em outros países.</p>
+  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/inicio">Simulador</a> · <a href="/entrar.html">Entrar</a> · <a href="/termo-de-uso.html">Termo de uso</a></p>
+</footer>
+
+</body>
+</html>
