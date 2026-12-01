@@ -14,7 +14,9 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { pool } = require('./repositorio');
 const email = require('./email');
-const { limitador } = require('./senha');
+const senhas = require('./senha');
+
+const { limitador } = senhas;
 
 const TIPOS = {
   duvida: 'Dúvida com especialista SAP',
@@ -373,10 +375,14 @@ rotas.use((err, req, res, next) => {
 // ---------------------------------------------------------------- Contato de especialista (público)
 //
 // Formulário do botão "Falar com um especialista" da página /inicio, aberto a visitantes sem conta.
-// Pede nome, telefone e email corporativo. Emails pessoais ou gratuitos (Gmail, Hotmail, Outlook,
-// Yahoo, iCloud, BOL, UOL...) são recusados, para o contato vir de empresas e não de consultores
-// autônomos. O pedido vira um chamado do tipo 'especialista' na central de ajuda, sem dono, que o
-// suporte vê e recebe por email como os demais.
+// Pede nome, telefone, email corporativo e, se quiser, o contexto da dúvida. Emails pessoais ou
+// gratuitos (Gmail, Hotmail, Outlook, Yahoo, iCloud, BOL, UOL...) são recusados, para o contato vir
+// de empresas e não de consultores autônomos.
+//
+// O pedido fica pendente (tabela contato_pendente) e a pessoa recebe um email com o link
+// "Confirmar email". Só quando ela abre o link (página /confirmar-contato.html) o pedido vira um
+// chamado do tipo 'especialista' na central de ajuda, sem dono, que o suporte vê e recebe por email
+// como os demais. O link vale VALIDADE_CONTATO_HORAS e confirma uma única vez.
 
 // Provedores de email pessoal, gratuito ou temporário (domínio exato).
 const DOMINIOS_PESSOAIS = new Set([
@@ -402,9 +408,15 @@ function emailCorporativo(endereco) {
   return !MARCAS_PESSOAIS.has(dominio.split('.')[0]);
 }
 
-/** Confere o formulário; devolve { nome, telefone, email } ou lança ErroAjuda(400) com todos os problemas. */
+const MAX_CONTEXTO = 2000;
+const VALIDADE_CONTATO_HORAS = 48;
+
+/** Confere o formulário; devolve { nome, telefone, email, contexto } ou lança ErroAjuda(400) com todos os problemas. */
 function validarContato(corpo) {
   const nome = String(corpo?.nome || '').replace(/\s+/g, ' ').trim();
+  // Contexto da dúvida é opcional: mantém as quebras de linha, tira espaços sobrando.
+  const contexto = String(corpo?.contexto || '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n').trim();
   const telefone = String(corpo?.telefone || '').replace(/\s+/g, ' ').trim();
   const mail = String(corpo?.email || '').trim().toLowerCase();
   const erros = [];
@@ -415,12 +427,13 @@ function validarContato(corpo) {
   else if (!emailCorporativo(mail)) {
     erros.push('Use o seu email corporativo (da empresa). Emails pessoais, como Gmail, Hotmail, Outlook, Yahoo, iCloud, BOL ou UOL, não são aceitos.');
   }
+  if (contexto.length > MAX_CONTEXTO) erros.push(`O contexto da dúvida pode ter até ${MAX_CONTEXTO} caracteres.`);
   if (erros.length) {
     const e = new ErroAjuda(400, erros.join(' '));
     e.erros = erros;
     throw e;
   }
-  return { nome, telefone, email: mail };
+  return { nome, telefone, email: mail, contexto };
 }
 
 const contatosPorIp = limitador(5, 60 * 60e3);
@@ -428,7 +441,24 @@ const contatosPorEmail = limitador(3, 24 * 60 * 60e3);
 
 const rotasPublicas = express.Router();
 
-/** Pedido de contato: { nome, telefone, email, pagina }. Campo "site" é armadilha para robôs (fica vazio). */
+/** Texto da primeira mensagem do chamado (o que o suporte lê). */
+function textoContato(contato) {
+  const dominio = contato.email.split('@').pop();
+  return [
+    'Pedido de contato feito pelo botão "Falar com um especialista" da página inicial.',
+    '',
+    `Nome: ${contato.nome}`,
+    `Telefone: ${contato.telefone}`,
+    `Email corporativo: ${contato.email} (confirmado pelo link enviado por email)`,
+    `Empresa (domínio do email): ${dominio}`,
+    ...(contato.contexto ? ['', 'Contexto da dúvida:', contato.contexto] : []),
+  ].join('\n');
+}
+
+/**
+ * Pedido de contato: { nome, telefone, email, contexto?, pagina }. Campo "site" é armadilha para
+ * robôs (fica vazio). Não abre chamado ainda: grava o pedido pendente e envia o email de confirmação.
+ */
 rotasPublicas.post('/contato-especialista', rota(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const b = req.body || {};
@@ -437,30 +467,72 @@ rotasPublicas.post('/contato-especialista', rota(async (req, res) => {
   if (!contatosPorIp(req.ip || 'sem-ip') || !contatosPorEmail(contato.email)) {
     throw new ErroAjuda(429, 'Recebemos vários pedidos seguidos. Se precisar, tente de novo mais tarde.');
   }
-  const dominio = contato.email.split('@').pop();
-  const assunto = `Contato de especialista: ${contato.nome} (${dominio})`.slice(0, MAX_ASSUNTO);
-  const texto = [
-    'Pedido de contato feito pelo botão "Falar com um especialista" da página inicial.',
-    '',
-    `Nome: ${contato.nome}`,
-    `Telefone: ${contato.telefone}`,
-    `Email corporativo: ${contato.email}`,
-    `Empresa (domínio do email): ${dominio}`,
-  ].join('\n');
   const pagina = String(b.pagina || '/inicio').slice(0, 300);
   const navegador = String(req.get('user-agent') || '').slice(0, 300) || null;
+  const { verificador, hash } = senhas.novoVerificador();
+  const { rows: [p] } = await pool.query(
+    `INSERT INTO contato_pendente (token_hash, nome, telefone, email, contexto, pagina, navegador, ip, expira_em)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(hours => $9)) RETURNING id`,
+    [hash, contato.nome, contato.telefone, contato.email, contato.contexto || null, pagina, navegador,
+      req.ip || null, VALIDADE_CONTATO_HORAS]);
+  const link = `${enderecoApp(req)}/confirmar-contato.html?t=${p.id}.${verificador}`;
+  try {
+    await email.enviarConfirmacaoContato(contato.email, contato.nome, link, VALIDADE_CONTATO_HORAS);
+  } catch (e) {
+    console.error('[ajuda] email de confirmação do contato:', e.message);
+    throw new ErroAjuda(503, 'Não conseguimos enviar o email de confirmação agora. Tente de novo em alguns minutos.');
+  }
+  res.status(201).json({
+    ok: true,
+    email: contato.email,
+    mensagem: `Enviamos um email para ${contato.email}. Abra a mensagem e clique em "Confirmar email" para concluir o pedido.`,
+  });
+}));
+
+const LINK_CONTATO_INVALIDO = 'Este link é inválido ou expirou. Faça o pedido de novo em "Falar com um especialista".';
+const confirmacoesPorIp = limitador(30, 15 * 60e3);
+
+/** Confere o link do email: devolve a linha pendente (válida ou já confirmada) ou null. */
+async function buscarPendente(t) {
+  const l = senhas.lerLink(t);
+  if (!l) return null;
+  const { rows: [r] } = await pool.query(
+    'SELECT *, expira_em > now() AS valido FROM contato_pendente WHERE id = $1', [l.id]);
+  // Compara sempre (com um hash qualquer quando não existe) para o tempo não revelar se o id existe.
+  const ok = senhas.verificadorConfere(l.verificador, r ? r.token_hash : '0'.repeat(64));
+  if (!r || !ok || (!r.confirmado_em && !r.valido)) return null;
+  return r;
+}
+
+const CONFIRMADO = 'Email confirmado. Iremos entrar em contato em breve. Obrigado';
+
+/** Clique em "Confirmar email": abre o chamado (uma única vez; abrir o link de novo só confirma de novo). */
+rotasPublicas.post('/contato-especialista/confirmar', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!confirmacoesPorIp(req.ip || 'sem-ip')) throw new ErroAjuda(429, 'Muitas tentativas. Aguarde 15 minutos.');
+  const r = await buscarPendente(req.body?.t);
+  if (!r) throw new ErroAjuda(400, LINK_CONTATO_INVALIDO);
+  if (r.confirmado_em) return res.json({ ok: true, jaConfirmado: true, mensagem: CONFIRMADO });
+  const contato = { nome: r.nome, telefone: r.telefone, email: r.email, contexto: r.contexto };
+  const texto = textoContato(contato);
+  const assunto = `Contato de especialista: ${contato.nome} (${contato.email.split('@').pop()})`.slice(0, MAX_ASSUNTO);
   const id = crypto.randomUUID();
   const c = await transacao(async (cliente) => {
+    // Só um clique consegue marcar como confirmado (dois cliques ao mesmo tempo não abrem dois chamados).
+    const { rowCount } = await cliente.query(
+      'UPDATE contato_pendente SET confirmado_em = now() WHERE id = $1 AND confirmado_em IS NULL AND expira_em > now()', [r.id]);
+    if (!rowCount) return null;
     const { rows: [novo] } = await cliente.query(
       `INSERT INTO chamado (id, usuario_id, tipo, assunto, pagina, navegador, ultima_msg_usuario_em,
                             contato_nome, contato_telefone, contato_email)
        VALUES ($1, NULL, 'especialista', $2, $3, $4, now(), $5, $6, $7) RETURNING *`,
-      [id, assunto, pagina, navegador, contato.nome, contato.telefone, contato.email]);
+      [id, assunto, r.pagina, r.navegador, contato.nome, contato.telefone, contato.email]);
     await gravarMensagem(cliente, id, { id: null }, false, texto, []);
+    await cliente.query('UPDATE contato_pendente SET chamado_id = $2 WHERE id = $1', [r.id, id]);
     return novo;
   });
-  avisarSuporte(req, c, contato, texto, true);
-  res.status(201).json({ ok: true, mensagem: 'Iremos entrar em contato em breve. Obrigado' });
+  if (c) avisarSuporte(req, c, contato, texto, true);
+  res.json({ ok: true, jaConfirmado: !c, mensagem: CONFIRMADO });
 }));
 
 rotasPublicas.use((err, req, res, next) => {
@@ -468,4 +540,4 @@ rotasPublicas.use((err, req, res, next) => {
   return next(err);
 });
 
-module.exports = { rotas, rotasPublicas, emailCorporativo, validarContato, TIPOS, ehSuporte, emailsSuporte, tipoImagem, lerImagens, ErroAjuda, LIMITE_JSON, MAX_IMAGEM, MAX_IMAGENS };
+module.exports = { rotas, rotasPublicas, emailCorporativo, validarContato, textoContato, TIPOS, ehSuporte, emailsSuporte, tipoImagem, lerImagens, ErroAjuda, LIMITE_JSON, MAX_IMAGEM, MAX_IMAGENS };

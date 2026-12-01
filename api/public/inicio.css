@@ -80,7 +80,12 @@
 .ini-contato-fechar { padding: 4px 10px; }
 .ini-contato-intro { margin: 0; color: var(--suave); }
 .ini-contato label { font-size: 14px; }
-.ini-contato input { font-size: 16px; padding: 9px 10px; }
+.ini-contato input, .ini-contato textarea { font-size: 16px; padding: 9px 10px; }
+.ini-contato textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 88px; font-family: inherit; }
+.ini-contato-opcional { color: var(--suave); font-weight: normal; }
+.ini-contato-aviso { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--primaria) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primaria) 35%, transparent); }
+.ini-contato-ok-texto { font-size: 15px; text-align: left; }
 .ini-contato-dica { margin: -4px 0 0; font-size: 13px; color: var(--suave); }
 .ini-contato-robo { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .ini-contato .mensagem { margin: 0; min-height: 0; }
