@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Confirmar email · Falar com um especialista</title>
+  <link rel="stylesheet" href="/estilo.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+</head>
+<body class="tela-acesso">
+<main class="acesso">
+  <div class="cartao">
+    <div class="acesso-marca">
+      <span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" width="160" height="38"></span>
+      <h1>Falar com um especialista</h1>
+    </div>
+    <p id="mensagem" class="mensagem" role="status">Confirmando o seu email...</p>
+    <p class="acesso-teste"><a href="/inicio">Voltar para a página inicial</a></p>
+  </div>
+  <div class="rodape-app acesso-selo">
+    <p>Blend IT</p>
+  </div>
+</main>
+<script>
+'use strict';
+// Aberta pelo botão "Confirmar email" do email enviado no pedido de contato. A confirmação é um
+// POST feito pela página (não pelo simples GET do link), para que antivírus de email que abrem os
+// links sozinhos não confirmem por conta própria.
+const t = new URLSearchParams(location.search).get('t') || '';
+history.replaceState(null, '', '/confirmar-contato.html'); // tira o token da barra de endereço
+function mensagem(texto, tipo) { const m = document.getElementById('mensagem'); m.textContent = texto; m.className = `mensagem ${tipo || ''}`; }
+
+fetch('/api/contato-especialista/confirmar', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t }),
+}).then(async (r) => {
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { mensagem(d.erro || 'Não foi possível confirmar agora. Tente abrir o link de novo.', 'erro'); return; }
+  mensagem(d.mensagem || 'Email confirmado. Iremos entrar em contato em breve. Obrigado', 'ok');
+}).catch(() => mensagem('Sem conexão. Abra o link de novo em instantes.', 'erro'));
+</script>
+</body>
+</html>

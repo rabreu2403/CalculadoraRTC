@@ -105,6 +105,25 @@ async function enviarLinkSenha(para, nome, link, validadeMin) {
   console.log(`[email de desenvolvimento] para ${para}: link para nova senha ${link}`);
 }
 
+/** "Falar com um especialista": link para confirmar o email corporativo. Em desenvolvimento sem provedor, o link sai no console. */
+async function enviarConfirmacaoContato(para, nome, link, validadeHoras) {
+  const msg = {
+    to: para,
+    subject: 'Confirme seu email para falar com um especialista Blend IT',
+    text: `Olá, ${nome}!\n\nRecebemos seu pedido de contato com um especialista Blend IT em SAP.\n`
+      + `Para concluir, confirme que este é o seu email corporativo abrindo o link abaixo (vale ${validadeHoras} horas):\n${link}\n\n`
+      + 'O pedido só é registrado depois da confirmação. Se não foi você, ignore este email.\n\nBlend IT · Simulador de Nota Fiscal',
+    html: `<p>Olá, ${escapar(nome)}!</p><p>Recebemos seu pedido de contato com um especialista Blend IT em SAP.</p>`
+      + '<p>Para concluir, confirme que este é o seu email corporativo:</p>'
+      + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Confirmar email</a></p>`
+      + `<p style="color:#777">O link vale por ${validadeHoras} horas. O pedido só é registrado depois da confirmação. Se não foi você, ignore este email.</p>`
+      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+  };
+  if (await enviar(msg)) return;
+  if (env.NODE_ENV === 'production') throw new Error(SEM_PROVEDOR);
+  console.log(`[email de desenvolvimento] para ${para}: confirmar contato ${link}`);
+}
+
 /** Aviso da central de ajuda (chamado novo, resposta). Devolve false se não houver provedor. */
 async function enviarAviso(para, assunto, texto, link) {
   const msg = {
@@ -122,4 +141,4 @@ function escapar(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-module.exports = { enviarCodigo, enviarLinkSenha, enviarAviso, provedor };
+module.exports = { enviarCodigo, enviarLinkSenha, enviarConfirmacaoContato, enviarAviso, provedor };

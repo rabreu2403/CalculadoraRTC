@@ -71,10 +71,20 @@ test('contato de especialista: valida nome, telefone e email juntos', () => {
   const { validarContato } = require('../src/ajuda');
   assert.deepStrictEqual(
     validarContato({ nome: '  Ana   Souza ', telefone: '(11) 98765-4321', email: ' Ana@Empresa.com.br ' }),
-    { nome: 'Ana Souza', telefone: '(11) 98765-4321', email: 'ana@empresa.com.br' },
+    { nome: 'Ana Souza', telefone: '(11) 98765-4321', email: 'ana@empresa.com.br', contexto: '' },
   );
   assert.throws(() => validarContato({ nome: 'Ana', telefone: '(11) 98765-4321', email: 'ana@gmail.com' }),
     (e) => e.status === 400 && /email corporativo/.test(e.message));
   assert.throws(() => validarContato({}), (e) => e.erros.length === 3);
   assert.throws(() => validarContato({ nome: 'Ana', telefone: '1234', email: 'ana@empresa.com' }), /DDD/);
+});
+
+test('contato de especialista: contexto da dúvida é opcional e entra no texto do chamado', () => {
+  const { validarContato, textoContato } = require('../src/ajuda');
+  const base = { nome: 'Ana', telefone: '(11) 98765-4321', email: 'ana@empresa.com.br' };
+  const c = validarContato({ ...base, contexto: '  Usamos S/4HANA.\r\n\r\n\r\n\r\nDúvida   no MM.  ' });
+  assert.strictEqual(c.contexto, 'Usamos S/4HANA.\n\nDúvida no MM.');
+  assert.match(textoContato(c), /Contexto da dúvida:\nUsamos S\/4HANA\.\n\nDúvida no MM\.$/);
+  assert.doesNotMatch(textoContato(validarContato(base)), /Contexto/);
+  assert.throws(() => validarContato({ ...base, contexto: 'x'.repeat(2001) }), /até 2000 caracteres/);
 });

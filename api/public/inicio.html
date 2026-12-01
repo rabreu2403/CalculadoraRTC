@@ -139,16 +139,22 @@
       <label>Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="(11) 98765-4321" required></label>
       <label>Email corporativo <input name="email" type="email" autocomplete="email" maxlength="200" placeholder="voce@suaempresa.com.br" required></label>
       <p class="ini-contato-dica">Use o email da sua empresa. Emails pessoais (Gmail, Hotmail, Outlook, Yahoo, iCloud, BOL, UOL...) não são aceitos.</p>
+      <label><span>Contexto da dúvida <span class="ini-contato-opcional">(opcional)</span></span>
+        <textarea name="contexto" rows="4" maxlength="2000" placeholder="Ex.: estamos no SAP S/4HANA e queremos entender como o motor de cálculo trata o IBS/CBS no recebimento (MM)."></textarea></label>
+      <p class="ini-contato-aviso">Vamos enviar um email para confirmar o seu email corporativo. O pedido só é registrado depois que você abrir esse email e clicar em <strong>Confirmar email</strong>.</p>
       <label class="ini-contato-robo" aria-hidden="true">Site <input name="site" tabindex="-1" autocomplete="off"></label>
       <p class="mensagem erro" id="contato-erro" role="alert"></p>
       <div class="ini-contato-acoes">
         <button type="button" class="botao sec" data-fechar>Cancelar</button>
-        <button type="submit" class="botao" id="contato-enviar">Confirmar solicitação</button>
+        <button type="submit" class="botao" id="contato-enviar">Enviar email de confirmação</button>
       </div>
     </div>
     <div id="contato-ok" class="ini-contato-ok" hidden>
-      <p class="ini-contato-icone" aria-hidden="true">✓</p>
-      <p role="status"><strong>Iremos entrar em contato em breve. Obrigado</strong></p>
+      <p class="ini-contato-icone" aria-hidden="true">✉</p>
+      <p role="status"><strong>Falta só confirmar o seu email</strong></p>
+      <p class="ini-contato-ok-texto">Enviamos um email para <strong id="contato-ok-email"></strong>. Abra a mensagem e clique em
+        <strong>Confirmar email</strong>: só então o pedido é registrado e um especialista entra em contato.</p>
+      <p class="ini-contato-dica">Não chegou em alguns minutos? Veja a caixa de spam ou lixo eletrônico.</p>
       <button type="button" class="botao" data-fechar>Fechar</button>
     </div>
   </form>
@@ -199,7 +205,8 @@
   });
   try { if (q.get('ref')) sessionStorage.setItem('origem', q.get('ref')); } catch { /* sem storage */ }
 
-  // "Falar com um especialista": abre o formulário de contato (nome, telefone e email corporativo).
+  // "Falar com um especialista": abre o formulário de contato (nome, telefone, email corporativo e,
+  // se quiser, o contexto da dúvida). O pedido só vira chamado quando a pessoa confirma o email.
   // Sem JavaScript, o botão segue para o link de contato (WhatsApp/email do Secret ou blendit.com).
   const dlg = document.getElementById('contato');
   const form = document.getElementById('contato-form');
@@ -227,6 +234,7 @@
     const dig = String(dados.telefone).replace(/\D/g, '');
     if (dig.length < 10 || dig.length > 13) problemas.push('Informe o telefone com DDD.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(dados.email).trim())) problemas.push('Informe um email válido.');
+    if (String(dados.contexto || '').length > 2000) problemas.push('O contexto da dúvida pode ter até 2000 caracteres.');
     if (problemas.length) { erro.textContent = problemas.join(' '); return; }
     enviar.disabled = true;
     enviar.textContent = 'Enviando...';
@@ -239,6 +247,7 @@
       let corpo = null;
       try { corpo = await r.json(); } catch { /* sem corpo */ }
       if (!r.ok) throw new Error(corpo?.erro || 'Não foi possível enviar agora. Tente de novo em instantes.');
+      document.getElementById('contato-ok-email').textContent = corpo?.email || String(dados.email).trim();
       document.getElementById('contato-campos').hidden = true;
       document.getElementById('contato-ok').hidden = false;
       dlg.querySelector('#contato-ok button').focus();
@@ -246,7 +255,7 @@
       erro.textContent = e.message === 'Failed to fetch' ? 'Sem conexão. Tente de novo em instantes.' : e.message;
     } finally {
       enviar.disabled = false;
-      enviar.textContent = 'Confirmar solicitação';
+      enviar.textContent = 'Enviar email de confirmação';
     }
   });
   if (location.hash === '#falar-com-especialista') abrirContato(new Event('click'));
