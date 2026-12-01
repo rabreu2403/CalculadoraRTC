@@ -67,3 +67,26 @@
   .ini-especialistas > div { padding: 20px; }
   .ini-especialistas .botao { width: 100%; text-align: center; }
 }
+
+/* Formulário "Falar com um especialista" */
+.ini-contato { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--borda);
+  border-radius: 12px; background: var(--cartao); color: var(--texto); }
+.ini-contato::backdrop { background: rgb(0 0 0 / .45); }
+.ini-contato-form { display: flex; flex-direction: column; padding: 18px 20px 20px; }
+.ini-contato-form #contato-campos { display: flex; flex-direction: column; gap: 12px; }
+.ini-contato-form #contato-campos[hidden], .ini-contato-ok[hidden] { display: none; }
+.ini-contato-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.ini-contato-topo h2 { margin: 0; font-size: 20px; }
+.ini-contato-fechar { padding: 4px 10px; }
+.ini-contato-intro { margin: 0; color: var(--suave); }
+.ini-contato label { font-size: 14px; }
+.ini-contato input { font-size: 16px; padding: 9px 10px; }
+.ini-contato-dica { margin: -4px 0 0; font-size: 13px; color: var(--suave); }
+.ini-contato-robo { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ini-contato .mensagem { margin: 0; min-height: 0; }
+.ini-contato .mensagem:empty { display: none; }
+.ini-contato-acoes { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.ini-contato-ok { text-align: center; padding: 12px 0 4px; font-size: 17px; }
+.ini-contato-ok p { margin: 0 0 16px; }
+.ini-contato-icone { width: 52px; height: 52px; line-height: 52px; margin: 0 auto 14px !important; border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); font-size: 28px; font-weight: 700; }

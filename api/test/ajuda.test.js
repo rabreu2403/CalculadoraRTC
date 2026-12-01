@@ -54,3 +54,27 @@ test('admin conta como suporte; SUPORTE_EMAILS dá só o papel de suporte', () =
     for (const [k, v] of [['ADMIN_EMAIL', antes.a], ['SUPORTE_EMAILS', antes.s]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test('contato de especialista: só aceita email corporativo', () => {
+  const { emailCorporativo } = require('../src/ajuda');
+  for (const e of ['ana@gmail.com', 'ANA@Hotmail.com', 'b@hotmail.com.br', 'c@outlook.com', 'd@outlook.com.br', 'e@yahoo.com.br',
+    'f@icloud.com', 'g@bol.com.br', 'h@uol.com.br', 'i@live.com', 'j@terra.com.br', 'k@proton.me', 'l@yahoo.co.uk', 'm@hotmail.fr',
+    'n@mailinator.com', 'sem-arroba', '']) {
+    assert.strictEqual(emailCorporativo(e), false, `deveria recusar: ${e}`);
+  }
+  for (const e of ['roberto.abreu@blendit.com', 'fiscal@empresa.com.br', 'ti@petrobras.com.br', 'x@livelo.com.br', 'y@outlookseguros.com']) {
+    assert.strictEqual(emailCorporativo(e), true, `deveria aceitar: ${e}`);
+  }
+});
+
+test('contato de especialista: valida nome, telefone e email juntos', () => {
+  const { validarContato } = require('../src/ajuda');
+  assert.deepStrictEqual(
+    validarContato({ nome: '  Ana   Souza ', telefone: '(11) 98765-4321', email: ' Ana@Empresa.com.br ' }),
+    { nome: 'Ana Souza', telefone: '(11) 98765-4321', email: 'ana@empresa.com.br' },
+  );
+  assert.throws(() => validarContato({ nome: 'Ana', telefone: '(11) 98765-4321', email: 'ana@gmail.com' }),
+    (e) => e.status === 400 && /email corporativo/.test(e.message));
+  assert.throws(() => validarContato({}), (e) => e.erros.length === 3);
+  assert.throws(() => validarContato({ nome: 'Ana', telefone: '1234', email: 'ana@empresa.com' }), /DDD/);
+});

@@ -17,6 +17,8 @@
     duvida: { nome: 'Dúvida', titulo: 'Tirar dúvida', desc: 'com os especialistas SAP', placeholder: 'Qual é a sua dúvida? Conte o cenário (operação, NCM/NBS, cClassTrib, regime) para os especialistas SAP responderem.' },
     sugestao: { nome: 'Sugestão', titulo: 'Sugerir melhoria', desc: 'ou nova funcionalidade', placeholder: 'O que você gostaria que a ferramenta fizesse? Como isso ajudaria no seu dia a dia?' },
     erro: { nome: 'Erro', titulo: 'Reportar erro', desc: 'algo não funcionou', placeholder: 'O que você fez, o que esperava e o que aconteceu? Se puder, cole um print da tela (Ctrl+V).' },
+    // Chega só pelo formulário "Falar com um especialista" da página /inicio (não aparece na janela de novo chamado).
+    especialista: { nome: 'Contato de especialista', titulo: 'Solicitação de Contato de Especialista', so_suporte: true },
   };
   const STATUS = { aberto: 'Aberto', em_andamento: 'Em andamento', resolvido: 'Resolvido' };
 
@@ -220,7 +222,7 @@
       <form class="ajd-corpo" id="ajd-form" novalidate>
         <fieldset class="ajd-tipos">
           <legend>O que você precisa?</legend>
-          ${Object.entries(TIPOS).map(([k, t], i) => `<label class="ajd-tipo"><input type="radio" name="tipo" value="${k}"${i === 0 ? ' checked' : ''}>
+          ${Object.entries(TIPOS).filter(([, t]) => !t.so_suporte).map(([k, t], i) => `<label class="ajd-tipo"><input type="radio" name="tipo" value="${k}"${i === 0 ? ' checked' : ''}>
             <strong>${t.titulo}</strong><span>${t.desc}</span></label>`).join('')}
         </fieldset>
         <label>Assunto <input name="assunto" maxlength="120" placeholder="Resumo em poucas palavras"></label>
@@ -454,8 +456,11 @@
         </div>
         <div class="ajd-meta"><span class="ajd-selo">${esc(TIPOS[c.tipo]?.titulo || c.tipo)}</span>
           <span>aberto em ${dataHora(c.criadoEm)}</span>
-          ${c.suporte && c.usuario ? `<span>· ${esc(c.usuario.nome)} &lt;<a href="mailto:${esc(c.usuario.email)}">${esc(c.usuario.email)}</a>&gt;</span>` : ''}
+          ${c.suporte && c.usuario ? `<span>· ${esc(c.usuario.nome)}${c.usuario.visitante ? ' (visitante, sem conta)' : ''} &lt;<a href="mailto:${esc(c.usuario.email)}">${esc(c.usuario.email)}</a>&gt;</span>` : ''}
         </div>
+        ${c.suporte && c.contato ? `<div class="ajd-meta ajd-contato"><strong>Contato:</strong> <span>${esc(c.contato.nome)}</span>
+          <span>· Tel. <a href="tel:${esc(String(c.contato.telefone || '').replace(/[^\d+]/g, ''))}">${esc(c.contato.telefone)}</a></span>
+          <span>· <a href="mailto:${esc(c.contato.email)}">${esc(c.contato.email)}</a></span></div>` : ''}
         ${c.suporte && c.meu ? `<p class="ajd-aviso-proprio">Este chamado foi aberto por você, então aqui você escreve como usuário.
           Para responder como suporte, o chamado precisa ser de outra conta (para testar, abra um chamado com outro usuário).</p>` : ''}
         ${c.suporte && (c.pagina || c.navegador) ? `<details class="ajd-tecnico"><summary>Dados técnicos</summary>
