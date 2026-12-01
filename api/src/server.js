@@ -31,7 +31,7 @@ const corpoZip = express.raw({ type: ['application/zip', 'application/x-zip-comp
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
 app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
-app.use(divulgacao.rotas); // página pública /inicio, robots.txt e sitemap.xml
+app.use(divulgacao.rotas); // páginas públicas /inicio e /calculadora-rtc, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', ajuda.rotasPublicas); // aberto: pedido de contato de especialista da página /inicio
 app.use('/api', (req, res, next) => {

@@ -1,0 +1,44 @@
+/* Página pública /calculadora-rtc (apresentação + perguntas frequentes). Soma aos estilos de estilo.css e inicio.css. */
+.apr-resumo { max-width: 820px; margin: 8px auto 36px; background: var(--cartao); border: 1px solid var(--borda); border-left: 4px solid var(--primaria); border-radius: 10px; padding: 18px 22px; }
+.apr-resumo h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); margin: 0 0 8px; }
+.apr-resumo p { margin: 0; font-size: 17px; }
+.apr-indice { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0 0 8px; padding: 0; list-style: none; }
+.apr-indice a { display: inline-block; padding: 6px 12px; border: 1px solid var(--borda); border-radius: 999px; background: var(--cartao); text-decoration: none; font-size: 14px; color: var(--texto); }
+.apr-indice a:hover { border-color: var(--primaria); color: var(--primaria); }
+.apr-texto { max-width: 820px; }
+.apr-texto p { margin: 0 0 14px; }
+.apr-tabela { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; overflow-x: auto; margin: 6px 0 14px; }
+.apr-tabela table { min-width: 560px; }
+.apr-tabela th, .apr-tabela td { padding: 10px 14px; font-size: 15px; }
+.apr-tabela th { font-size: 12px; }
+.apr-tabela tr:last-child td { border-bottom: 0; }
+.apr-tabela td:first-child { font-weight: 600; white-space: nowrap; }
+.apr-nota { font-size: 13px; color: var(--suave); }
+.apr-passos { counter-reset: passo; list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; max-width: 820px; }
+.apr-passos li { counter-increment: passo; position: relative; padding: 12px 14px 12px 56px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; }
+.apr-passos li::before { content: counter(passo); position: absolute; left: 14px; top: 11px; width: 28px; height: 28px; border-radius: 50%; background: var(--primaria); color: #fff; font-weight: 700; text-align: center; line-height: 28px; font-size: 15px; }
+.apr-exemplo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; max-width: 820px; margin: 0 0 8px; }
+.apr-exemplo div { border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; background: var(--cartao); }
+.apr-exemplo div.destaque { background: var(--realce); border-color: transparent; }
+.apr-exemplo span { display: block; font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .03em; }
+.apr-exemplo strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.apr-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.apr-faq { max-width: 860px; display: grid; gap: 10px; }
+.apr-faq details { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; padding: 0; }
+.apr-faq summary { list-style: none; cursor: pointer; padding: 14px 44px 14px 18px; font-size: 17px; font-weight: 600; color: var(--texto); position: relative; }
+.apr-faq summary::-webkit-details-marker { display: none; }
+.apr-faq summary::after { content: "+"; position: absolute; right: 18px; top: 10px; font-size: 24px; color: var(--primaria); font-weight: 400; }
+.apr-faq details[open] summary::after { content: "−"; }
+.apr-faq details[open] summary { border-bottom: 1px solid var(--borda); }
+.apr-faq .resp { padding: 12px 18px 16px; }
+.apr-faq .resp p { margin: 0 0 10px; }
+.apr-faq .resp p:last-child { margin-bottom: 0; }
+.apr-final { text-align: center; background: var(--realce); border-radius: 14px; padding: 32px 20px; margin: 24px 0; }
+.apr-final h2 { margin-bottom: 10px; }
+.apr-final p { color: var(--suave); max-width: 640px; margin: 0 auto 20px; }
+.apr-atualizado { font-size: 13px; color: var(--suave); }
+.apr-sub { font-size: 19px; margin: 26px 0 10px; }
+.apr-num td:not(:first-child), .apr-num th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apr-num td:first-child { font-weight: 400; }
+.apr-num tr.apr-total td { font-weight: 700; background: var(--realce); }
+.apr-tabela td:first-child { white-space: normal; min-width: 150px; }
