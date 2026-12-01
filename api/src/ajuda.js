@@ -20,7 +20,11 @@ const TIPOS = {
   duvida: 'Dúvida com especialista SAP',
   sugestao: 'Sugestão de melhoria',
   erro: 'Reporte de erro',
+  especialista: 'Solicitação de Contato de Especialista',
 };
+// Tipos que o usuário escolhe ao abrir um chamado na aba Ajuda. O pedido de contato de especialista
+// chega só pelo formulário da página pública (/inicio), ver rotasPublicas abaixo.
+const TIPOS_ABERTURA = ['duvida', 'sugestao', 'erro'];
 const STATUS = { aberto: 'Aberto', em_andamento: 'Em andamento', resolvido: 'Resolvido' };
 
 const MAX_IMAGENS = 3; // por mensagem
@@ -93,7 +97,7 @@ function lerTexto(valor, obrigatorio, temImagem) {
 
 /** Linha do chamado para a tela, do ponto de vista de quem pergunta. */
 function chamadoParaApi(c, u) {
-  const dono = c.usuario_id === u.id;
+  const dono = c.usuario_id != null && c.usuario_id === u.id;
   const naoLidaUsuario = dono && c.ultima_msg_suporte_em && (!c.lido_usuario_em || c.ultima_msg_suporte_em > c.lido_usuario_em);
   const naoLidaSuporte = ehSuporte(u) && !dono && c.ultima_msg_usuario_em
     && (!c.lido_suporte_em || c.ultima_msg_usuario_em > c.lido_suporte_em);
@@ -111,7 +115,10 @@ function chamadoParaApi(c, u) {
     naoLida: Boolean(naoLidaUsuario || naoLidaSuporte),
     mensagens: c.mensagens == null ? undefined : Number(c.mensagens),
     ultimaMensagem: c.ultima_texto == null ? undefined : { texto: c.ultima_texto.slice(0, 160), deSuporte: c.ultima_de_suporte },
-    usuario: c.usuario_nome ? { nome: c.usuario_nome, email: c.usuario_email } : undefined,
+    usuario: c.usuario_nome ? { nome: c.usuario_nome, email: c.usuario_email }
+      : (c.contato_nome && ehSuporte(u) ? { nome: c.contato_nome, email: c.contato_email, visitante: true } : undefined),
+    contato: c.contato_nome && ehSuporte(u)
+      ? { nome: c.contato_nome, telefone: c.contato_telefone, email: c.contato_email } : undefined,
     pagina: ehSuporte(u) ? c.pagina : undefined,
     navegador: ehSuporte(u) ? c.navegador : undefined,
   };
@@ -122,9 +129,9 @@ async function contarNaoLidas(u) {
   const { rows: [r] } = await pool.query(
     `SELECT count(*) FILTER (WHERE usuario_id = $1 AND ultima_msg_suporte_em IS NOT NULL
                                AND (lido_usuario_em IS NULL OR ultima_msg_suporte_em > lido_usuario_em))::int AS minhas,
-            count(*) FILTER (WHERE $2 AND usuario_id <> $1 AND ultima_msg_usuario_em IS NOT NULL
+            count(*) FILTER (WHERE $2 AND usuario_id IS DISTINCT FROM $1 AND ultima_msg_usuario_em IS NOT NULL
                                AND (lido_suporte_em IS NULL OR ultima_msg_usuario_em > lido_suporte_em))::int AS suporte,
-            count(*) FILTER (WHERE $2 AND usuario_id <> $1 AND status = 'aberto')::int AS abertos
+            count(*) FILTER (WHERE $2 AND usuario_id IS DISTINCT FROM $1 AND status = 'aberto')::int AS abertos
        FROM chamado`, [u.id, ehSuporte(u)]);
   return r;
 }
@@ -134,8 +141,8 @@ async function carregar(u, id) {
   if (!UUID.test(String(id))) throw new ErroAjuda(404, 'Chamado não encontrado.');
   const { rows: [c] } = await pool.query(
     `SELECT c.*, u.nome AS usuario_nome, u.email AS usuario_email
-       FROM chamado c JOIN usuario u ON u.id = c.usuario_id WHERE c.id = $1`, [id]);
-  if (!c || (c.usuario_id !== u.id && !ehSuporte(u))) throw new ErroAjuda(404, 'Chamado não encontrado.');
+       FROM chamado c LEFT JOIN usuario u ON u.id = c.usuario_id WHERE c.id = $1`, [id]);
+  if (!c || ((c.usuario_id == null || c.usuario_id !== u.id) && !ehSuporte(u))) throw new ErroAjuda(404, 'Chamado não encontrado.');
   return c;
 }
 
@@ -237,7 +244,7 @@ rotas.get('/chamados', rota(async (req, res) => {
             (SELECT count(*) FROM chamado_mensagem m WHERE m.chamado_id = c.id) AS mensagens,
             um.texto AS ultima_texto, um.de_suporte AS ultima_de_suporte
        FROM chamado c
-       JOIN usuario u ON u.id = c.usuario_id
+       LEFT JOIN usuario u ON u.id = c.usuario_id
        LEFT JOIN LATERAL (SELECT texto, de_suporte FROM chamado_mensagem m
                            WHERE m.chamado_id = c.id ORDER BY m.id DESC LIMIT 1) um ON true
       ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''}
@@ -250,7 +257,7 @@ rotas.get('/chamados', rota(async (req, res) => {
 rotas.post('/chamados', rota(async (req, res) => {
   const u = req.usuario;
   const b = req.body || {};
-  if (!TIPOS[b.tipo]) throw new ErroAjuda(400, 'Escolha o tipo: dúvida, sugestão ou erro.');
+  if (!TIPOS_ABERTURA.includes(b.tipo)) throw new ErroAjuda(400, 'Escolha o tipo: dúvida, sugestão ou erro.');
   const imagens = lerImagens(b.imagens);
   const texto = lerTexto(b.texto, true, imagens.length > 0);
   let assunto = String(b.assunto || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ASSUNTO);
@@ -282,7 +289,7 @@ rotas.get('/chamados/:id', rota(async (req, res) => {
     pool.query('SELECT id, mensagem_id, nome, tipo, tamanho FROM chamado_anexo WHERE chamado_id = $1 ORDER BY criado_em', [c.id]),
   ]);
   const resposta = chamadoParaApi(c, u);
-  if (c.usuario_id === u.id) await pool.query('UPDATE chamado SET lido_usuario_em = now() WHERE id = $1', [c.id]);
+  if (c.usuario_id != null && c.usuario_id === u.id) await pool.query('UPDATE chamado SET lido_usuario_em = now() WHERE id = $1', [c.id]);
   else if (ehSuporte(u)) await pool.query('UPDATE chamado SET lido_suporte_em = now() WHERE id = $1', [c.id]);
   resposta.naoLida = false;
   resposta.suporte = ehSuporte(u);
@@ -291,7 +298,8 @@ rotas.get('/chamados/:id', rota(async (req, res) => {
     deSuporte: m.de_suporte,
     minha: m.autor_id === u.id,
     // Para o usuário, quem responde é "Suporte Blend IT"; o suporte vê o nome de cada um.
-    autor: m.de_suporte && !ehSuporte(u) ? `Suporte Blend IT${m.autor_nome ? ` · ${m.autor_nome}` : ''}` : (m.autor_nome || 'Usuário removido'),
+    autor: m.de_suporte && !ehSuporte(u) ? `Suporte Blend IT${m.autor_nome ? ` · ${m.autor_nome}` : ''}`
+      : (m.autor_nome || (!m.de_suporte && c.contato_nome ? `${c.contato_nome} (visitante)` : 'Usuário removido')),
     texto: m.texto,
     criadoEm: m.criado_em,
     anexos: anexos.filter((a) => Number(a.mensagem_id) === Number(m.id))
@@ -307,7 +315,7 @@ rotas.post('/chamados/:id/mensagens', rota(async (req, res) => {
   const imagens = lerImagens(req.body?.imagens);
   const texto = lerTexto(req.body?.texto, true, imagens.length > 0);
   if (!mensagensPorUsuario(u.id)) throw new ErroAjuda(429, 'Muitas mensagens em pouco tempo. Aguarde um pouco.');
-  const dono = c.usuario_id === u.id;
+  const dono = c.usuario_id != null && c.usuario_id === u.id;
   const deSuporte = !dono && ehSuporte(u);
   const atualizado = await transacao(async (cliente) => {
     await gravarMensagem(cliente, c.id, u, deSuporte, texto, imagens);
@@ -322,7 +330,7 @@ rotas.post('/chamados/:id/mensagens', rota(async (req, res) => {
             WHERE id = $1 RETURNING *`, [c.id]);
     return { ...novo, usuario_nome: c.usuario_nome, usuario_email: c.usuario_email };
   });
-  if (deSuporte) avisarUsuario(req, atualizado);
+  if (deSuporte) { if (atualizado.usuario_email) avisarUsuario(req, atualizado); } // visitante: o especialista liga ou escreve direto
   else avisarSuporte(req, atualizado, u, texto, false);
   res.status(201).json(chamadoParaApi(atualizado, u));
 }));
@@ -345,7 +353,7 @@ rotas.get('/anexos/:id', rota(async (req, res) => {
   const { rows: [a] } = await pool.query(
     `SELECT a.nome, a.tipo, a.dados, c.usuario_id FROM chamado_anexo a JOIN chamado c ON c.id = a.chamado_id WHERE a.id = $1`,
     [req.params.id]);
-  if (!a || (a.usuario_id !== req.usuario.id && !ehSuporte(req.usuario))) throw new ErroAjuda(404, 'Imagem não encontrada.');
+  if (!a || ((a.usuario_id == null || a.usuario_id !== req.usuario.id) && !ehSuporte(req.usuario))) throw new ErroAjuda(404, 'Imagem não encontrada.');
   res.set({
     'Content-Type': a.tipo,
     'Content-Disposition': `inline; filename="${a.nome.replace(/"/g, '')}"`,
@@ -362,4 +370,102 @@ rotas.use((err, req, res, next) => {
   return next(err);
 });
 
-module.exports = { rotas, ehSuporte, emailsSuporte, tipoImagem, lerImagens, ErroAjuda, LIMITE_JSON, MAX_IMAGEM, MAX_IMAGENS };
+// ---------------------------------------------------------------- Contato de especialista (público)
+//
+// Formulário do botão "Falar com um especialista" da página /inicio, aberto a visitantes sem conta.
+// Pede nome, telefone e email corporativo. Emails pessoais ou gratuitos (Gmail, Hotmail, Outlook,
+// Yahoo, iCloud, BOL, UOL...) são recusados, para o contato vir de empresas e não de consultores
+// autônomos. O pedido vira um chamado do tipo 'especialista' na central de ajuda, sem dono, que o
+// suporte vê e recebe por email como os demais.
+
+// Provedores de email pessoal, gratuito ou temporário (domínio exato).
+const DOMINIOS_PESSOAIS = new Set([
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.com.br', 'outlook.com', 'outlook.com.br', 'live.com',
+  'live.com.br', 'msn.com', 'yahoo.com', 'yahoo.com.br', 'ymail.com', 'rocketmail.com', 'icloud.com', 'me.com',
+  'mac.com', 'aol.com', 'bol.com.br', 'uol.com.br', 'terra.com.br', 'ig.com.br', 'globo.com', 'globomail.com',
+  'r7.com', 'zipmail.com.br', 'oi.com.br', 'click21.com.br', 'superig.com.br', 'pop.com.br', 'protonmail.com',
+  'protonmail.ch', 'proton.me', 'pm.me', 'tutanota.com', 'tuta.io', 'gmx.com', 'gmx.net', 'mail.com', 'zoho.com',
+  'yandex.com', 'yandex.ru', 'hey.com', 'fastmail.com', 'inbox.com', 'mail.ru', 'qq.com', '163.com',
+  'mailinator.com', 'guerrillamail.com', 'sharklasers.com', '10minutemail.com', 'temp-mail.org', 'tempmail.com',
+  'yopmail.com', 'trashmail.com', 'getnada.com', 'maildrop.cc', 'dispostable.com',
+]);
+// Marcas de provedores gratuitos em qualquer terminação (hotmail.fr, yahoo.co.uk, outlook.pt...).
+const MARCAS_PESSOAIS = new Set(['gmail', 'googlemail', 'hotmail', 'outlook', 'live', 'msn', 'yahoo', 'ymail',
+  'icloud', 'aol', 'gmx', 'yandex', 'protonmail', 'proton', 'tutanota', 'zoho', 'mailinator', 'yopmail']);
+
+/** true se o email é de empresa (não é de provedor pessoal, gratuito ou temporário). */
+function emailCorporativo(endereco) {
+  const mail = String(endereco || '').trim().toLowerCase();
+  if (!EMAIL.test(mail)) return false;
+  const dominio = mail.split('@').pop();
+  if (DOMINIOS_PESSOAIS.has(dominio)) return false;
+  return !MARCAS_PESSOAIS.has(dominio.split('.')[0]);
+}
+
+/** Confere o formulário; devolve { nome, telefone, email } ou lança ErroAjuda(400) com todos os problemas. */
+function validarContato(corpo) {
+  const nome = String(corpo?.nome || '').replace(/\s+/g, ' ').trim();
+  const telefone = String(corpo?.telefone || '').replace(/\s+/g, ' ').trim();
+  const mail = String(corpo?.email || '').trim().toLowerCase();
+  const erros = [];
+  if (nome.length < 2 || nome.length > 120) erros.push('Informe o seu nome.');
+  const digitos = telefone.replace(/\D/g, '');
+  if (digitos.length < 10 || digitos.length > 13 || telefone.length > 30) erros.push('Informe o telefone com DDD.');
+  if (!EMAIL.test(mail) || mail.length > 200) erros.push('Informe um email válido.');
+  else if (!emailCorporativo(mail)) {
+    erros.push('Use o seu email corporativo (da empresa). Emails pessoais, como Gmail, Hotmail, Outlook, Yahoo, iCloud, BOL ou UOL, não são aceitos.');
+  }
+  if (erros.length) {
+    const e = new ErroAjuda(400, erros.join(' '));
+    e.erros = erros;
+    throw e;
+  }
+  return { nome, telefone, email: mail };
+}
+
+const contatosPorIp = limitador(5, 60 * 60e3);
+const contatosPorEmail = limitador(3, 24 * 60 * 60e3);
+
+const rotasPublicas = express.Router();
+
+/** Pedido de contato: { nome, telefone, email, pagina }. Campo "site" é armadilha para robôs (fica vazio). */
+rotasPublicas.post('/contato-especialista', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const b = req.body || {};
+  if (b.site) return res.status(201).json({ ok: true }); // robô preencheu o campo escondido: ignora
+  const contato = validarContato(b);
+  if (!contatosPorIp(req.ip || 'sem-ip') || !contatosPorEmail(contato.email)) {
+    throw new ErroAjuda(429, 'Recebemos vários pedidos seguidos. Se precisar, tente de novo mais tarde.');
+  }
+  const dominio = contato.email.split('@').pop();
+  const assunto = `Contato de especialista: ${contato.nome} (${dominio})`.slice(0, MAX_ASSUNTO);
+  const texto = [
+    'Pedido de contato feito pelo botão "Falar com um especialista" da página inicial.',
+    '',
+    `Nome: ${contato.nome}`,
+    `Telefone: ${contato.telefone}`,
+    `Email corporativo: ${contato.email}`,
+    `Empresa (domínio do email): ${dominio}`,
+  ].join('\n');
+  const pagina = String(b.pagina || '/inicio').slice(0, 300);
+  const navegador = String(req.get('user-agent') || '').slice(0, 300) || null;
+  const id = crypto.randomUUID();
+  const c = await transacao(async (cliente) => {
+    const { rows: [novo] } = await cliente.query(
+      `INSERT INTO chamado (id, usuario_id, tipo, assunto, pagina, navegador, ultima_msg_usuario_em,
+                            contato_nome, contato_telefone, contato_email)
+       VALUES ($1, NULL, 'especialista', $2, $3, $4, now(), $5, $6, $7) RETURNING *`,
+      [id, assunto, pagina, navegador, contato.nome, contato.telefone, contato.email]);
+    await gravarMensagem(cliente, id, { id: null }, false, texto, []);
+    return novo;
+  });
+  avisarSuporte(req, c, contato, texto, true);
+  res.status(201).json({ ok: true, mensagem: 'Iremos entrar em contato em breve. Obrigado' });
+}));
+
+rotasPublicas.use((err, req, res, next) => {
+  if (err instanceof ErroAjuda) return res.status(err.status).json({ erro: err.message, erros: err.erros });
+  return next(err);
+});
+
+module.exports = { rotas, rotasPublicas, emailCorporativo, validarContato, TIPOS, ehSuporte, emailsSuporte, tipoImagem, lerImagens, ErroAjuda, LIMITE_JSON, MAX_IMAGEM, MAX_IMAGENS };

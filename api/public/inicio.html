@@ -54,7 +54,7 @@
       gere XML e DANFSe e confira os valores que o seu SAP calcula. Teste online agora, direto no navegador.</p>
     <div class="ini-cta">
       <a class="botao grande" data-entrar="cadastro" href="/entrar.html?modo=cadastro">Criar conta grátis</a>
-      <a class="botao grande sec" href="#especialistas">Falar com um especialista</a>
+      <a class="botao grande sec" data-especialista href="#especialistas">Falar com um especialista</a>
     </div>
     <ul class="ini-provas">
       <li>Sem cartão de crédito</li>
@@ -109,7 +109,7 @@
         <li><strong>Recebimento de notas (MM):</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
         <li><strong>Emissão de notas (SD e MM):</strong> faturamento de vendas e serviços, notas de saída do MM, CST, cClassTrib e grupos IBSCBS no XML.</li>
       </ul>
-      <a class="botao grande" href="{{LINK_ESPECIALISTA}}" target="_blank" rel="noopener">Falar com um especialista</a>
+      <a class="botao grande" data-especialista href="{{LINK_ESPECIALISTA}}" target="_blank" rel="noopener">Falar com um especialista</a>
     </div>
   </section>
 
@@ -126,6 +126,33 @@
     <p id="copiado" class="mensagem ok" role="status"></p>
   </section>
 </main>
+
+<dialog class="ini-contato" id="contato" aria-labelledby="contato-titulo">
+  <form method="dialog" class="ini-contato-form" id="contato-form" novalidate>
+    <div class="ini-contato-topo">
+      <h2 id="contato-titulo">Falar com um especialista</h2>
+      <button type="button" class="botao sec ini-contato-fechar" data-fechar aria-label="Fechar">✕</button>
+    </div>
+    <div id="contato-campos">
+      <p class="ini-contato-intro">Deixe seus dados e um especialista Blend IT em SAP entra em contato.</p>
+      <label>Nome <input name="nome" autocomplete="name" maxlength="120" required></label>
+      <label>Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="(11) 98765-4321" required></label>
+      <label>Email corporativo <input name="email" type="email" autocomplete="email" maxlength="200" placeholder="voce@suaempresa.com.br" required></label>
+      <p class="ini-contato-dica">Use o email da sua empresa. Emails pessoais (Gmail, Hotmail, Outlook, Yahoo, iCloud, BOL, UOL...) não são aceitos.</p>
+      <label class="ini-contato-robo" aria-hidden="true">Site <input name="site" tabindex="-1" autocomplete="off"></label>
+      <p class="mensagem erro" id="contato-erro" role="alert"></p>
+      <div class="ini-contato-acoes">
+        <button type="button" class="botao sec" data-fechar>Cancelar</button>
+        <button type="submit" class="botao" id="contato-enviar">Confirmar solicitação</button>
+      </div>
+    </div>
+    <div id="contato-ok" class="ini-contato-ok" hidden>
+      <p class="ini-contato-icone" aria-hidden="true">✓</p>
+      <p role="status"><strong>Iremos entrar em contato em breve. Obrigado</strong></p>
+      <button type="button" class="botao" data-fechar>Fechar</button>
+    </div>
+  </form>
+</dialog>
 
 <footer class="ini-rodape">
   <p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
@@ -171,6 +198,58 @@
     a.href = `/entrar.html${p.toString() ? `?${p}` : ''}`;
   });
   try { if (q.get('ref')) sessionStorage.setItem('origem', q.get('ref')); } catch { /* sem storage */ }
+
+  // "Falar com um especialista": abre o formulário de contato (nome, telefone e email corporativo).
+  // Sem JavaScript, o botão segue para o link de contato (WhatsApp/email do Secret ou blendit.com).
+  const dlg = document.getElementById('contato');
+  const form = document.getElementById('contato-form');
+  const erro = document.getElementById('contato-erro');
+  const enviar = document.getElementById('contato-enviar');
+  const abrirContato = (ev) => {
+    if (typeof dlg.showModal !== 'function') return; // navegador muito antigo: segue o link
+    ev.preventDefault();
+    form.reset();
+    erro.textContent = '';
+    document.getElementById('contato-campos').hidden = false;
+    document.getElementById('contato-ok').hidden = true;
+    dlg.showModal();
+    form.nome.focus();
+  };
+  document.querySelectorAll('[data-especialista]').forEach((a) => a.addEventListener('click', abrirContato));
+  dlg.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => dlg.close()));
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(); }); // clique fora fecha
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    erro.textContent = '';
+    const dados = Object.fromEntries(new FormData(form));
+    const problemas = [];
+    if (String(dados.nome).trim().length < 2) problemas.push('Informe o seu nome.');
+    const dig = String(dados.telefone).replace(/\D/g, '');
+    if (dig.length < 10 || dig.length > 13) problemas.push('Informe o telefone com DDD.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(dados.email).trim())) problemas.push('Informe um email válido.');
+    if (problemas.length) { erro.textContent = problemas.join(' '); return; }
+    enviar.disabled = true;
+    enviar.textContent = 'Enviando...';
+    try {
+      const r = await fetch('/api/contato-especialista', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...dados, pagina: location.pathname + location.search }),
+      });
+      let corpo = null;
+      try { corpo = await r.json(); } catch { /* sem corpo */ }
+      if (!r.ok) throw new Error(corpo?.erro || 'Não foi possível enviar agora. Tente de novo em instantes.');
+      document.getElementById('contato-campos').hidden = true;
+      document.getElementById('contato-ok').hidden = false;
+      dlg.querySelector('#contato-ok button').focus();
+    } catch (e) {
+      erro.textContent = e.message === 'Failed to fetch' ? 'Sem conexão. Tente de novo em instantes.' : e.message;
+    } finally {
+      enviar.disabled = false;
+      enviar.textContent = 'Confirmar solicitação';
+    }
+  });
+  if (location.hash === '#falar-com-especialista') abrirContato(new Event('click'));
 
   // Já logado? Mostra atalho para o simulador no lugar de "Entrar".
   fetch('/api/auth/eu').then((r) => {
