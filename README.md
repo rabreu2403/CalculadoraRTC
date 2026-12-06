@@ -221,7 +221,8 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   tokens em `Authorization: Bearer` ou `X-API-Key` não são aceitos.
 * Envio dos emails: por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, por exemplo o Gmail
   com senha de app) ou pelo Resend (`RESEND_API_KEY`). Se os dois estiverem preenchidos, vale o SMTP.
-  `EMAIL_REMETENTE` é o "De:". Sem nenhum provedor, fora de produção o código e o link aparecem no
+  O "De:" segue o domínio acessado: `EMAIL_REMETENTE` na versão Blend IT e `EMAIL_REMETENTE_TAXBRAERP` na
+  taxbraERP (padrão `taxbraERP <nao-responda@taxbraerp.com.br>`). Sem nenhum provedor, fora de produção o código e o link aparecem no
   console (útil para testar na própria máquina).
 * Notas gravadas antes do cadastro por usuário não têm dono e não aparecem.
 * **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a conta
@@ -386,9 +387,11 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
      `SMTP_PORT=465`, `SMTP_USER=seu-email@gmail.com`, `SMTP_PASS=` (a senha de app de 16 letras; os
      espaços podem ficar) e `EMAIL_REMETENTE=Blend IT <seu-email@gmail.com>`. Limite do Gmail: cerca de
      500 emails por dia.
-   * **Resend, com domínio próprio verificado:** `RESEND_API_KEY` (chave do [Resend](https://resend.com))
-     e `EMAIL_REMETENTE` (ex.: `Blend IT <nao-responda@blendit-usa.com>`).
-   * Crie também `APP_URL` com o endereço público do app (é o início do link de nova senha).
+   * **Resend, com domínio próprio verificado** (o recomendado; os dois domínios no mesmo Resend):
+     `RESEND_API_KEY` (chave do [Resend](https://resend.com)), `EMAIL_REMETENTE` (ex.: `Blend IT <nao-responda@blendit.com>`)
+     e `EMAIL_REMETENTE_TAXBRAERP` (ex.: `taxbraERP <nao-responda@taxbraerp.com.br>`). Apague os Secrets `SMTP_*`:
+     se existirem, o SMTP tem prioridade.
+   * Os links dos emails usam o endereço acessado (ou `URL_PUBLICA`, ver "Duas versões de exibição").
 4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
    Depois, no **Shell**, rode `bash replit/testar.sh` para simular as notas de exemplo e gerar um DANFSe.
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).

@@ -3,12 +3,14 @@
 // Dois provedores, configurados nos Secrets:
 // * SMTP (ex.: Gmail com senha de app): SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS. Tem prioridade.
 // * Resend (https://resend.com): RESEND_API_KEY.
-// EMAIL_REMETENTE é o "De:". No Gmail, use o próprio endereço (ex.: "Blend IT <voce@gmail.com>");
-// no Resend, um endereço de domínio verificado (padrão: "Blend IT <nao-responda@blendit-usa.com>").
-// Sem nenhum dos dois, fora de produção o código aparece no console (modo de desenvolvimento).
+// O "De:" segue a marca do endereço acessado (ver src/marca.js):
+// * Blend IT: EMAIL_REMETENTE (padrão: "Blend IT <nao-responda@blendit-usa.com>");
+// * taxbraERP: EMAIL_REMETENTE_TAXBRAERP (padrão: "taxbraERP <nao-responda@taxbraerp.com.br>").
+// No Resend, cada endereço precisa ser de um domínio verificado na mesma conta (RESEND_API_KEY).
+// Sem nenhum provedor, fora de produção o código aparece no console (modo de desenvolvimento).
 
 const env = process.env;
-const { marca } = require('./marca'); // "Blend IT" ou "taxbraERP", conforme o Secret URL_OWNER
+const { marca } = require('./marca'); // "Blend IT" ou "taxbraERP", conforme o endereço acessado
 const assinatura = () => `${marca().nome} · Simulador de Nota Fiscal`;
 
 function provedor() {
@@ -17,10 +19,17 @@ function provedor() {
   return null;
 }
 
+const REMETENTE = {
+  blend: { secret: 'EMAIL_REMETENTE', padrao: 'Blend IT <nao-responda@blendit-usa.com>' },
+  taxbraerp: { secret: 'EMAIL_REMETENTE_TAXBRAERP', padrao: 'taxbraERP <nao-responda@taxbraerp.com.br>' },
+};
+
 function remetente() {
-  if (env.EMAIL_REMETENTE) return env.EMAIL_REMETENTE;
-  if (provedor() === 'smtp' && env.SMTP_USER.includes('@')) return `${marca().nome} <${env.SMTP_USER}>`;
-  return `${marca().nome} <nao-responda@blendit-usa.com>`;
+  const { id, nome } = marca();
+  const r = REMETENTE[id];
+  if (env[r.secret]) return env[r.secret];
+  if (provedor() === 'smtp' && env.SMTP_USER.includes('@')) return `${nome} <${env.SMTP_USER}>`;
+  return r.padrao;
 }
 
 async function enviarResend(msg) {
@@ -143,4 +152,4 @@ function escapar(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-module.exports = { enviarCodigo, enviarLinkSenha, enviarConfirmacaoContato, enviarAviso, provedor };
+module.exports = { enviarCodigo, enviarLinkSenha, enviarConfirmacaoContato, enviarAviso, provedor, remetente };

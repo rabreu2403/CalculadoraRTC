@@ -153,3 +153,24 @@ test('cada requisição usa a marca, o termo e os links do domínio acessado', a
     assert.match(await (await pedir('taxbraerp.com.br', '/inicio.html')).text(), /marcas\/taxbraerp\.png/);
   } finally { srv.close(); }
 });
+
+test('email: remetente da marca do endereço acessado, os dois pelo mesmo Resend', () => {
+  const { comMarca } = require('../src/marca');
+  const email = require('../src/email');
+  const antes = { ...process.env };
+  try {
+    for (const k of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'EMAIL_REMETENTE', 'EMAIL_REMETENTE_TAXBRAERP']) delete process.env[k];
+    process.env.RESEND_API_KEY = 're_teste';
+    assert.equal(email.provedor(), 'resend');
+    assert.equal(comMarca('blend', email.remetente), 'Blend IT <nao-responda@blendit-usa.com>');
+    assert.equal(comMarca('taxbraerp', email.remetente), 'taxbraERP <nao-responda@taxbraerp.com.br>');
+    process.env.EMAIL_REMETENTE = 'Blend IT <calculadora@blendit.com>';
+    process.env.EMAIL_REMETENTE_TAXBRAERP = 'taxbraERP <contato@taxbraerp.com.br>';
+    assert.equal(comMarca('blend', email.remetente), 'Blend IT <calculadora@blendit.com>');
+    assert.equal(comMarca('taxbraerp', email.remetente), 'taxbraERP <contato@taxbraerp.com.br>');
+  } finally {
+    for (const k of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'EMAIL_REMETENTE', 'EMAIL_REMETENTE_TAXBRAERP', 'RESEND_API_KEY']) {
+      if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k];
+    }
+  }
+});
