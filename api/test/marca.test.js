@@ -9,7 +9,9 @@ const { idMarca, aplicarMarca, pagina, marca } = require('../src/marca');
 const { validar } = require('../src/parceiros');
 
 const PUBLICO = path.join(__dirname, '..', 'public');
-const paginas = fs.readdirSync(PUBLICO).filter((f) => f.endsWith('.html'));
+const paginas = fs.readdirSync(PUBLICO).filter((f) => f.endsWith('.html') && !f.endsWith('-taxbraerp.html'));
+// O filtro do painel de usuários cita os dois termos ("blendit" e "taxbraerp") nas duas versões, de propósito.
+const semFiltroTermo = (html) => html.replace(/<option value="termo-(blendit|taxbraerp)">[^<]*<\/option>/g, '');
 
 test('URL_OWNER: ausente, vazio, "Blend" ou desconhecido = Blend IT; "taxbraERP" = taxbraERP', () => {
   for (const v of [undefined, '', '  ', 'Blend', 'blend', 'BlendIT', 'outra']) assert.equal(idMarca(v), 'blend', String(v));
@@ -35,7 +37,7 @@ test('nenhuma página sobra com marcador de marca, nas duas versões', () => {
 });
 
 test('versão Blend IT não mostra nada da taxbraERP', () => {
-  for (const f of paginas) assert.doesNotMatch(pagina(f, 'blend'), /taxbra|oracle\.svg/i, f);
+  for (const f of paginas) assert.doesNotMatch(semFiltroTermo(pagina(f, 'blend')), /taxbra|oracle\.svg/i, f);
   const inicio = pagina('inicio.html', 'blend');
   assert.match(inicio, /Desenvolvido por/);
   assert.match(inicio, /A Blend IT é SAP Silver Partner/);
@@ -43,14 +45,10 @@ test('versão Blend IT não mostra nada da taxbraERP', () => {
 });
 
 test('versão taxbraERP: logo taxbraERP, sem Blend IT, especialistas em SAP e Oracle, carrossel de parceiros', () => {
-  // O termo de uso e o aceite do cadastro ficam como estão: são o contrato com quem opera o simulador.
-  const exceto = { 'termo-de-uso.html': true };
   for (const f of paginas) {
-    const html = pagina(f, 'taxbraerp');
-    if (exceto[f]) continue;
+    const html = semFiltroTermo(pagina(f, 'taxbraerp'));
     assert.doesNotMatch(html, /sap-silver-partner|Silver Partner/i, `${f}: parceria SAP no rodapé`);
-    const semAceite = f === 'entrar.html' ? html.replace(/<label class="marcar aceite">[\s\S]*?<\/label>/, '') : html;
-    assert.doesNotMatch(semAceite, /Blend IT|blendit\.com|logo-blendit/i, `${f}: menciona a Blend IT`);
+    assert.doesNotMatch(html, /Blend IT|blendit|BLEND IT/i, `${f}: menciona a Blend IT`);
   }
   const inicio = pagina('inicio.html', 'taxbraerp');
   assert.match(inicio, /src="\/marcas\/taxbraerp\.png"/);
@@ -81,4 +79,20 @@ test('parceiros: nome e logo obrigatórios no cadastro; tipo e conteúdo do logo
   assert.throws(() => validar({ nome: 'Empresa', logo: { tipo: 'image/png', base64: Buffer.alloc(1024 * 1024 + 1, 1).toString('base64') } }), /1 MB/);
   // Edição: só o que veio muda (ex.: só ativar/inativar).
   assert.deepEqual(validar({ ativo: false }, true), { ativo: false });
+});
+
+test('termo de uso: cada versão tem o seu, com versão própria registrada no aceite', () => {
+  const { TERMO_VERSOES, termoDaVersao } = require('../src/auth');
+  const blend = pagina('termo-de-uso.html', 'blend');
+  const taxbra = pagina('termo-de-uso.html', 'taxbraerp');
+  assert.match(blend, /BLEND IT CONSULTORIA/);
+  assert.match(taxbra, /<strong>taxbraERP<\/strong>/);
+  assert.match(taxbra, /Parceiros/);
+  const v = TERMO_VERSOES.taxbraerp;
+  assert.ok(taxbra.includes(`<meta name="termo-versao" content="${v}">`));
+  assert.ok(taxbra.includes(`Versão ${v} `));
+  assert.notEqual(v, TERMO_VERSOES.blend);
+  assert.equal(termoDaVersao(TERMO_VERSOES.blend), 'blendit');
+  assert.equal(termoDaVersao(v), 'taxbraerp');
+  assert.equal(termoDaVersao('1.0'), 'blendit'); // aceites antigos
 });

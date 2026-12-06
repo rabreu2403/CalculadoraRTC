@@ -71,6 +71,7 @@ function usuariosVisiveis() {
     if (filtro === 'ativos30') return ativoEm(u, 30);
     if (filtro === 'termo') return Boolean(u.termo);
     if (filtro === 'semtermo') return !u.termo;
+    if (filtro === 'termo-blendit' || filtro === 'termo-taxbraerp') return u.termo?.termo === filtro.slice(6);
     if (filtro === 'naoconfirmado') return !u.verificadoEm;
     if (filtro === 'equipe') return u.admin || u.suporte;
     return true;
@@ -103,7 +104,7 @@ function mostrarUsuarios() {
     <td class="sem-quebra">${esc(u.telefone)}</td>
     <td class="sem-quebra">${dataHora(u.criadoEm)}</td>
     <td class="sem-quebra">${u.termo
-    ? `<span class="selo ok" title="Versão ${esc(u.termo.versao)}${u.termo.ip ? ` · IP ${esc(u.termo.ip)}` : ''}">aceito</span><br><small>${dataHora(u.termo.aceitoEm)}</small>`
+    ? `<span class="selo ok" title="Versão ${esc(u.termo.versao)}${u.termo.ip ? ` · IP ${esc(u.termo.ip)}` : ''}">aceito</span> <span class="selo" title="Termo de uso assinado">${esc(u.termo.termo)}</span><br><small>${dataHora(u.termo.aceitoEm)}</small>`
     : '<span class="selo">não registrado</span>'}</td>
     <td class="sem-quebra">${dataHora(u.ultimoLogin)}</td>
     ${num(u.totalLogins)}
@@ -130,10 +131,10 @@ $('#usuarios-atualizar').addEventListener('click', carregarUsuarios);
 $('#usuarios-csv').addEventListener('click', () => {
   const cel = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const cab = ['Empresa', 'Domínio', 'Nome', 'Email', 'Telefone', 'Criado em', 'Email confirmado em', 'Último login', 'Logins', 'Última atividade',
-    'Notas agora', 'Notas criadas', 'Simulações', 'Recálculos', 'Importações', 'Documentos', 'Termo aceito em', 'Versão do termo'];
+    'Notas agora', 'Notas criadas', 'Simulações', 'Recálculos', 'Importações', 'Documentos', 'Termo aceito em', 'Termo assinado', 'Versão do termo'];
   const linhas = usuariosVisiveis().map((u) => [u.empresa?.nome, u.empresa?.corporativo ? u.empresa.dominio : '', u.nome, u.email, u.telefone, dataHora(u.criadoEm), dataHora(u.verificadoEm),
     dataHora(u.ultimoLogin), u.totalLogins, dataHora(u.ultimaAtividade), u.uso.notasAtuais, u.uso.notasCriadas, u.uso.simulacoes,
-    u.uso.recalculos, u.uso.importacoes, u.uso.documentos, u.termo ? dataHora(u.termo.aceitoEm) : 'Não registrado', u.termo?.versao || '']);
+    u.uso.recalculos, u.uso.importacoes, u.uso.documentos, u.termo ? dataHora(u.termo.aceitoEm) : 'Não registrado', u.termo?.termo || '', u.termo?.versao || '']);
   const csv = `﻿${[cab, ...linhas].map((l) => l.map(cel).join(';')).join('\r\n')}`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

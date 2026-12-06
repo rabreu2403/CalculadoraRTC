@@ -330,7 +330,13 @@ O mesmo app tem duas "caras", escolhidas pelo Secret **`URL_OWNER`**:
 
 Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas versões. Nas páginas, o trecho entre
 `<!--se:taxbraerp-->` e `<!--/se-->` só aparece na versão taxbraERP, e o entre `<!--se:blend-->` e `<!--/se-->`, só na
-Blend (ver `api/src/marca.js`). O Termo de Uso e o aceite do cadastro continuam citando a Blend IT nas duas versões.
+Blend (ver `api/src/marca.js`).
+
+**Termo de uso:** cada versão tem o seu. Na taxbraERP, `/termo-de-uso.html` entrega `api/public/termo-de-uso-taxbraerp.html`
+(cita a taxbraERP e os parceiros, versão `taxbraERP 1.0`); na Blend, esse arquivo não abre. A versão aceita fica gravada
+na conta, e o painel de usuários mostra qual termo cada pessoa assinou: `blendit` ou `taxbraerp` (também no CSV e no
+filtro). Os trechos entre colchetes `[ ]` do termo taxbraERP (razão social, CNPJ, endereço, DPO, contato, foro) precisam
+ser preenchidos antes de publicar; ao mudar o texto, aumente a versão no arquivo e em `TERMO_VERSOES` (`api/src/auth.js`).
 O logo Oracle em `api/public/marcas/oracle.svg` é um marcador em texto: troque pelo arquivo oficial (mesmo nome).
 
 **Empresas parceiras:** o administrador cadastra nome, logo (PNG, JPG, WEBP, GIF ou SVG, até 1 MB) e ativo/inativo

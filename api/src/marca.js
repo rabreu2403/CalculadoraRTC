@@ -60,8 +60,15 @@ function modelo(arquivo) {
   return texto;
 }
 
+// Páginas que têm um arquivo inteiro próprio numa das versões (ex.: o Termo de Uso da taxbraERP, que cita a
+// taxbraERP e os parceiros e tem versão própria no aceite). O arquivo próprio só é entregue na sua versão.
+const ARQUIVO_DA_MARCA = {
+  taxbraerp: { 'termo-de-uso.html': 'termo-de-uso-taxbraerp.html' },
+};
+const exclusivo = (arquivo) => /-(taxbraerp)\.html$/i.exec(arquivo)?.[1].toLowerCase() || null;
+
 /** O HTML de uma página de api/public já com a marca aplicada. */
-const pagina = (arquivo, id = idMarca()) => aplicarMarca(modelo(arquivo), id);
+const pagina = (arquivo, id = idMarca()) => aplicarMarca(modelo(ARQUIVO_DA_MARCA[id]?.[arquivo] || arquivo), id);
 
 /** Entrega as páginas .html (e "/") com a marca aplicada; o resto segue para o express.static. */
 function paginas(req, res, next) {
@@ -69,8 +76,10 @@ function paginas(req, res, next) {
   const p = req.path === '/' ? '/index.html' : req.path;
   if (!/^\/[a-z0-9-]+\.html$/i.test(p)) return next();
   const arquivo = p.slice(1);
+  const dono = exclusivo(arquivo); // arquivo de uma versão só: na outra, não existe
+  if (dono && dono !== idMarca()) return res.status(404).json({ erro: 'Recurso não encontrado' });
   if (!fs.existsSync(path.join(PUBLICO, arquivo))) return next();
   return res.set('Cache-Control', 'no-cache').type('html').send(pagina(arquivo));
 }
 
-module.exports = { MARCAS, idMarca, marca, aplicarMarca, modelo, pagina, paginas };
+module.exports = { ARQUIVO_DA_MARCA, MARCAS, idMarca, marca, aplicarMarca, modelo, pagina, paginas };
