@@ -8,6 +8,8 @@
 // Sem nenhum dos dois, fora de produção o código aparece no console (modo de desenvolvimento).
 
 const env = process.env;
+const { marca } = require('./marca'); // "Blend IT" ou "taxbraERP", conforme o Secret URL_OWNER
+const assinatura = () => `${marca().nome} · Simulador de Nota Fiscal`;
 
 function provedor() {
   if (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS) return 'smtp';
@@ -17,8 +19,8 @@ function provedor() {
 
 function remetente() {
   if (env.EMAIL_REMETENTE) return env.EMAIL_REMETENTE;
-  if (provedor() === 'smtp' && env.SMTP_USER.includes('@')) return `Blend IT <${env.SMTP_USER}>`;
-  return 'Blend IT <nao-responda@blendit-usa.com>';
+  if (provedor() === 'smtp' && env.SMTP_USER.includes('@')) return `${marca().nome} <${env.SMTP_USER}>`;
+  return `${marca().nome} <nao-responda@blendit-usa.com>`;
 }
 
 async function enviarResend(msg) {
@@ -70,11 +72,11 @@ const SEM_PROVEDOR = 'Envio de email não configurado. Defina SMTP_HOST, SMTP_US
 async function enviarCodigo(para, nome, codigo) {
   const assunto = `${codigo} é o seu código de acesso ao Simulador de Nota Fiscal`;
   const texto = `Olá, ${nome}!\n\nSeu código de verificação é: ${codigo}\n\nEle vale por 15 minutos. `
-    + 'Se você não pediu este código, ignore este email.\n\nBlend IT · Simulador de Nota Fiscal';
+    + 'Se você não pediu este código, ignore este email.\n\n' + assinatura();
   const html = `<p>Olá, ${escapar(nome)}!</p><p>Seu código de verificação é:</p>`
     + `<p style="font-size:28px;font-weight:bold;letter-spacing:6px">${codigo}</p>`
     + '<p>Ele vale por 15 minutos. Se você não pediu este código, ignore este email.</p>'
-    + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>';
+    + `<p style="color:#777">${assinatura()}</p>`;
   const msg = { to: para, subject: assunto, text: texto, html };
   if (await enviar(msg)) return { enviado: true };
   if (env.NODE_ENV === 'production') {
@@ -93,12 +95,12 @@ async function enviarLinkSenha(para, nome, link, validadeMin) {
     subject: 'Simulador de Nota Fiscal: criar uma nova senha',
     text: `Olá, ${nome}!\n\nRecebemos um pedido para criar uma nova senha da sua conta no Simulador de Nota Fiscal.\n`
       + `Abra este link (vale ${validadeMin} minutos e uma única vez):\n${link}\n\n`
-      + 'Se não foi você, ignore este email: sua senha atual continua valendo.\n\nBlend IT · Simulador de Nota Fiscal',
+      + 'Se não foi você, ignore este email: sua senha atual continua valendo.\n\n' + assinatura(),
     html: `<p>Olá, ${escapar(nome)}!</p><p>Recebemos um pedido para criar uma nova senha da sua conta no Simulador de Nota Fiscal.</p>`
       + `<p>O link abaixo vale por <strong>${validadeMin} minutos</strong> e só pode ser usado uma vez.</p>`
       + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Criar nova senha</a></p>`
       + '<p style="color:#777">Se não foi você, ignore este email: sua senha atual continua valendo.</p>'
-      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+      + `<p style="color:#777">${assinatura()}</p>`,
   };
   if (await enviar(msg)) return;
   if (env.NODE_ENV === 'production') throw new Error(SEM_PROVEDOR);
@@ -109,15 +111,15 @@ async function enviarLinkSenha(para, nome, link, validadeMin) {
 async function enviarConfirmacaoContato(para, nome, link, validadeHoras) {
   const msg = {
     to: para,
-    subject: 'Confirme seu email para falar com um especialista Blend IT',
-    text: `Olá, ${nome}!\n\nRecebemos seu pedido de contato com um especialista Blend IT em SAP.\n`
+    subject: `Confirme seu email para falar com um ${marca().especialistaCurto}`,
+    text: `Olá, ${nome}!\n\nRecebemos seu pedido de contato com um ${marca().especialista}.\n`
       + `Para concluir, confirme que este é o seu email corporativo abrindo o link abaixo (vale ${validadeHoras} horas):\n${link}\n\n`
-      + 'O pedido só é registrado depois da confirmação. Se não foi você, ignore este email.\n\nBlend IT · Simulador de Nota Fiscal',
-    html: `<p>Olá, ${escapar(nome)}!</p><p>Recebemos seu pedido de contato com um especialista Blend IT em SAP.</p>`
+      + 'O pedido só é registrado depois da confirmação. Se não foi você, ignore este email.\n\n' + assinatura(),
+    html: `<p>Olá, ${escapar(nome)}!</p><p>Recebemos seu pedido de contato com um ${marca().especialista}.</p>`
       + '<p>Para concluir, confirme que este é o seu email corporativo:</p>'
       + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Confirmar email</a></p>`
       + `<p style="color:#777">O link vale por ${validadeHoras} horas. O pedido só é registrado depois da confirmação. Se não foi você, ignore este email.</p>`
-      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+      + `<p style="color:#777">${assinatura()}</p>`,
   };
   if (await enviar(msg)) return;
   if (env.NODE_ENV === 'production') throw new Error(SEM_PROVEDOR);
@@ -129,10 +131,10 @@ async function enviarAviso(para, assunto, texto, link) {
   const msg = {
     to: para,
     subject: assunto,
-    text: `${texto}\n\nAbrir: ${link}\n\nBlend IT · Simulador de Nota Fiscal`,
+    text: `${texto}\n\nAbrir: ${link}\n\n${assinatura()}`,
     html: `<p style="white-space:pre-wrap">${escapar(texto)}</p>`
       + `<p><a href="${escapar(link)}" style="display:inline-block;background:#0b5cad;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">Abrir na aba Ajuda</a></p>`
-      + '<p style="color:#777">Blend IT · Simulador de Nota Fiscal</p>',
+      + `<p style="color:#777">${assinatura()}</p>`,
   };
   return enviar(msg);
 }

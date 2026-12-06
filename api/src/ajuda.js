@@ -299,8 +299,8 @@ rotas.get('/chamados/:id', rota(async (req, res) => {
     id: Number(m.id),
     deSuporte: m.de_suporte,
     minha: m.autor_id === u.id,
-    // Para o usuário, quem responde é "Suporte Blend IT"; o suporte vê o nome de cada um.
-    autor: m.de_suporte && !ehSuporte(u) ? `Suporte Blend IT${m.autor_nome ? ` · ${m.autor_nome}` : ''}`
+    // Para o usuário, quem responde é "Suporte Blend IT" (ou "Suporte taxbraERP"); o suporte vê o nome de cada um.
+    autor: m.de_suporte && !ehSuporte(u) ? `Suporte ${require('./marca').marca().nome}${m.autor_nome ? ` · ${m.autor_nome}` : ''}`
       : (m.autor_nome || (!m.de_suporte && c.contato_nome ? `${c.contato_nome} (visitante)` : 'Usuário removido')),
     texto: m.texto,
     criadoEm: m.criado_em,

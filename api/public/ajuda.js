@@ -13,8 +13,11 @@
   const MAX_BYTES = 2 * 1024 * 1024;
   const LADO_MAX = 1920; // imagens maiores são reduzidas antes de enviar
 
+  // Versão taxbraERP (Secret URL_OWNER): especialistas em SAP e Oracle, sem citar a Blend IT.
+  const TAXBRA = document.documentElement.dataset.marca === 'taxbraerp';
+  const ESPECIALISTAS = TAXBRA ? 'especialistas em SAP e Oracle' : 'especialistas SAP';
   const TIPOS = {
-    duvida: { nome: 'Dúvida', titulo: 'Tirar dúvida', desc: 'com os especialistas SAP', placeholder: 'Qual é a sua dúvida? Conte o cenário (operação, NCM/NBS, cClassTrib, regime) para os especialistas SAP responderem.' },
+    duvida: { nome: 'Dúvida', titulo: 'Tirar dúvida', desc: `com os ${ESPECIALISTAS}`, placeholder: `Qual é a sua dúvida? Conte o cenário (operação, NCM/NBS, cClassTrib, regime) para os ${ESPECIALISTAS} responderem.` },
     sugestao: { nome: 'Sugestão', titulo: 'Sugerir melhoria', desc: 'ou nova funcionalidade', placeholder: 'O que você gostaria que a ferramenta fizesse? Como isso ajudaria no seu dia a dia?' },
     erro: { nome: 'Erro', titulo: 'Reportar erro', desc: 'algo não funcionou', placeholder: 'O que você fez, o que esperava e o que aconteceu? Se puder, cole um print da tela (Ctrl+V).' },
     // Chega só pelo formulário "Falar com um especialista" da página /inicio (não aparece na janela de novo chamado).
@@ -350,7 +353,7 @@
       </div>
       <div class="ajd-conversa" id="ajd-conversa">
         <div class="ajd-conversa-vazia"><div><p><strong>Dúvidas, sugestões e erros</strong></p>
-          <p>Escolha um chamado na lista ou abra um novo. Os especialistas SAP da Blend IT respondem por aqui.</p></div></div>
+          <p>Escolha um chamado na lista ou abra um novo. ${TAXBRA ? 'Os especialistas em SAP e Oracle respondem por aqui.' : 'Os especialistas SAP da Blend IT respondem por aqui.'}</p></div></div>
       </div>`;
     $('#ajd-novo', raiz).addEventListener('click', abrirNovo);
     ['ajd-busca', 'ajd-filtro-dono', 'ajd-filtro-status', 'ajd-filtro-tipo', 'ajd-filtro-novas'].forEach((id) =>

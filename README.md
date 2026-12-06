@@ -319,6 +319,23 @@ metatags de prévia de link (Open Graph) com a imagem `api/public/og-imagem.jpg`
 Os logos da SAP e da Receita Federal em `api/public/marcas/` são marcadores provisórios: troque pelos arquivos
 oficiais (mesmo nome) respeitando as regras de uso de cada marca.
 
+## Duas versões de exibição: Blend IT e taxbraERP (Secret `URL_OWNER`)
+
+O mesmo app tem duas "caras", escolhidas pelo Secret **`URL_OWNER`**:
+
+* ausente, vazio ou `Blend`: a versão Blend IT, como sempre foi;
+* `taxbraERP`: logo taxbraERP no topo, no login e nas telas internas, sem menção à Blend IT; "Especialistas em SAP
+  e Oracle" com os logos SAP e Oracle; rodapé sem a parceria SAP; texto dos especialistas em SAP e Oracle; carrossel
+  com os logos das empresas parceiras ativas no fim da página inicial; emails assinados por taxbraERP.
+
+Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas versões. Nas páginas, o trecho entre
+`<!--se:taxbraerp-->` e `<!--/se-->` só aparece na versão taxbraERP, e o entre `<!--se:blend-->` e `<!--/se-->`, só na
+Blend (ver `api/src/marca.js`). O Termo de Uso e o aceite do cadastro continuam citando a Blend IT nas duas versões.
+O logo Oracle em `api/public/marcas/oracle.svg` é um marcador em texto: troque pelo arquivo oficial (mesmo nome).
+
+**Empresas parceiras:** o administrador cadastra nome, logo (PNG, JPG, WEBP, GIF ou SVG, até 1 MB) e ativo/inativo
+na aba **Parceiros**, nas duas versões. Não há exclusão: para tirar uma do ar, deixe-a inativa.
+
 ## Atualizações não apagam dados (backup e restauração)
 
 Atualizar a aplicação nunca apaga contas, notas, chamados, anexos nem o aceite do termo de uso:

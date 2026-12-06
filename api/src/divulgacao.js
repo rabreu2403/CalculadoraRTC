@@ -6,23 +6,10 @@
 //    frequentes, em texto puro para buscadores e IAs (ChatGPT, Perplexity, resumos do Google).
 // Robôs não rodam JavaScript, então o endereço absoluto da página e da imagem é preenchido aqui no servidor.
 
-const fs = require('node:fs');
-const path = require('node:path');
 const express = require('express');
+const { marca, aplicarMarca, modelo } = require('./marca');
 
 const env = process.env;
-const PUBLICO = path.join(__dirname, '..', 'public');
-// Relê o HTML quando o arquivo muda (ex.: depois do npm run atualizar), sem precisar reiniciar.
-const modelosCache = new Map();
-function modelo(arquivo) {
-  const caminho = path.join(PUBLICO, arquivo);
-  const { mtimeMs } = fs.statSync(caminho);
-  const atual = modelosCache.get(caminho);
-  if (atual && atual.mtimeMs === mtimeMs) return atual.texto;
-  const texto = fs.readFileSync(caminho, 'utf8');
-  modelosCache.set(caminho, { mtimeMs, texto });
-  return texto;
-}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -34,23 +21,24 @@ function urlBase(req) {
   return `${req.protocol}://${host || 'localhost'}`;
 }
 
-/** Contato dos especialistas: WhatsApp (só números, com DDI), email ou o site da Blend IT. */
+/** Contato dos especialistas: WhatsApp (só números, com DDI), email ou o site da marca (Blend IT ou taxbraERP). */
 function linkEspecialista() {
+  const { erps, site } = marca();
   const wpp = String(env.CONTATO_WHATSAPP || '').replace(/\D/g, '');
   if (wpp.length >= 10) {
-    const texto = 'Olá! Vim pelo Simulador de Nota Fiscal (CBS/IBS) e quero tirar uma dúvida sobre o motor de cálculo do SAP.';
+    const texto = `Olá! Vim pelo Simulador de Nota Fiscal (CBS/IBS) e quero tirar uma dúvida sobre o motor de cálculo do ${erps.replace(' e ', ' ou ')}.`;
     return `https://wa.me/${wpp}?text=${encodeURIComponent(texto)}`;
   }
   const email = String(env.CONTATO_EMAIL || '').trim();
   if (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) {
-    return `mailto:${email}?subject=${encodeURIComponent('Dúvida sobre o motor de cálculo SAP (CBS/IBS)')}`;
+    return `mailto:${email}?subject=${encodeURIComponent(`Dúvida sobre o motor de cálculo ${erps.replace(' e ', '/')} (CBS/IBS)`)}`;
   }
-  return 'https://blendit.com';
+  return site;
 }
 
 function render(req, arquivo = 'inicio.html') {
   const valores = { URL_BASE: urlBase(req), LINK_ESPECIALISTA: linkEspecialista() };
-  return modelo(arquivo).replace(/\{\{(URL_BASE|LINK_ESPECIALISTA)\}\}/g, (_, k) => esc(valores[k]));
+  return aplicarMarca(modelo(arquivo)).replace(/\{\{(URL_BASE|LINK_ESPECIALISTA)\}\}/g, (_, k) => esc(valores[k]));
 }
 
 const rotas = express.Router();

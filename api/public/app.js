@@ -200,6 +200,7 @@ function abrirAba(nome) {
   if (nome === 'notas') carregarNotas(1);
   if (nome === 'sistema') carregarSistema();
   if (nome === 'usuarios') carregarUsuarios();
+  if (nome === 'parceiros') window.parceirosAdmin?.carregar();
   if (nome === 'ajuda') window.ajudaApp?.aoAbrirAba();
   else window.ajudaApp?.aoSairDaAba();
 }
