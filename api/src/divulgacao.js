@@ -7,19 +7,14 @@
 // Robôs não rodam JavaScript, então o endereço absoluto da página e da imagem é preenchido aqui no servidor.
 
 const express = require('express');
-const { marca, aplicarMarca, modelo } = require('./marca');
+const { marca, aplicarMarca, modelo, enderecoPublico } = require('./marca');
 
 const env = process.env;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** Endereço público do site: Secret URL_PUBLICA ou, sem ele, o endereço pelo qual a pessoa chegou. */
-function urlBase(req) {
-  const fixa = (env.URL_PUBLICA || '').trim().replace(/\/+$/, '');
-  if (/^https?:\/\/[^/\s]+$/i.test(fixa)) return fixa;
-  const host = String(req.get('host') || '').replace(/[^a-z0-9.:-]/gi, '');
-  return `${req.protocol}://${host || 'localhost'}`;
-}
+/** Endereço público do site: o URL_PUBLICA da marca acessada (se houver) ou o endereço pelo qual a pessoa chegou. */
+const urlBase = (req) => enderecoPublico(req);
 
 /** Contato dos especialistas: WhatsApp (só números, com DDI), email ou o site da marca (Blend IT ou taxbraERP). */
 function linkEspecialista() {

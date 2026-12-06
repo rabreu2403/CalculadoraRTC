@@ -142,7 +142,7 @@ async function contarNaoLidas(u) {
 async function carregar(u, id) {
   if (!UUID.test(String(id))) throw new ErroAjuda(404, 'Chamado não encontrado.');
   const { rows: [c] } = await pool.query(
-    `SELECT c.*, u.nome AS usuario_nome, u.email AS usuario_email
+    `SELECT c.*, u.nome AS usuario_nome, u.email AS usuario_email, u.termo_versao AS usuario_termo_versao
        FROM chamado c LEFT JOIN usuario u ON u.id = c.usuario_id WHERE c.id = $1`, [id]);
   if (!c || ((c.usuario_id == null || c.usuario_id !== u.id) && !ehSuporte(u))) throw new ErroAjuda(404, 'Chamado não encontrado.');
   return c;
@@ -177,12 +177,8 @@ async function transacao(fn) {
 
 // ---------------------------------------------------------------- Avisos por email
 
-function enderecoApp(req) {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
-  const replit = String(process.env.REPLIT_DOMAINS || '').split(',')[0].trim();
-  if (replit) return `https://${replit}`;
-  return `${req.protocol}://${req.get('host')}`;
-}
+// Links dos avisos: domínio da marca em uso (ver enderecoPublico em src/marca.js).
+const enderecoApp = (req) => require('./marca').enderecoPublico(req);
 
 /** Destinatários dos avisos da equipe: SUPORTE_EMAILS, ou os administradores se não houver. */
 function destinatariosSuporte() {
@@ -207,7 +203,15 @@ function avisarSuporte(req, c, autor, texto, novo) {
     `${enderecoApp(req)}/#ajuda/${c.id}`);
 }
 
+// O usuário recebe o aviso com a marca da versão em que se cadastrou (termo que assinou), mesmo que o
+// suporte responda pelo outro endereço.
 function avisarUsuario(req, c) {
+  const { termoDaVersao } = require('./auth');
+  const id = termoDaVersao(c.usuario_termo_versao) === 'taxbraerp' ? 'taxbraerp' : 'blend';
+  require('./marca').comMarca(id, () => avisarUsuarioAgora(req, c));
+}
+
+function avisarUsuarioAgora(req, c) {
   avisar([c.usuario_email], `Resposta do suporte no chamado #${c.numero}: ${c.assunto}`,
     'A equipe de suporte do Simulador de Nota Fiscal respondeu o seu chamado. Abra a aba Ajuda para ler e continuar a conversa.',
     `${enderecoApp(req)}/#ajuda/${c.id}`);
@@ -330,7 +334,7 @@ rotas.post('/chamados/:id/mensagens', rota(async (req, res) => {
         : `UPDATE chamado SET atualizado_em = now(), ultima_msg_usuario_em = now(), lido_usuario_em = now(),
                   status = CASE WHEN status = 'resolvido' THEN 'aberto' ELSE status END
             WHERE id = $1 RETURNING *`, [c.id]);
-    return { ...novo, usuario_nome: c.usuario_nome, usuario_email: c.usuario_email };
+    return { ...novo, usuario_nome: c.usuario_nome, usuario_email: c.usuario_email, usuario_termo_versao: c.usuario_termo_versao };
   });
   if (deSuporte) { if (atualizado.usuario_email) avisarUsuario(req, atualizado); } // visitante: o especialista liga ou escreve direto
   else avisarSuporte(req, atualizado, u, texto, false);

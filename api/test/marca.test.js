@@ -96,3 +96,60 @@ test('termo de uso: cada versão tem o seu, com versão própria registrada no a
   assert.equal(termoDaVersao(v), 'taxbraerp');
   assert.equal(termoDaVersao('1.0'), 'blendit'); // aceites antigos
 });
+
+test('marca pelo endereço acessado: um deploy, dois domínios', () => {
+  const { marcaDoHost } = require('../src/marca');
+  const antes = { ...process.env };
+  try {
+    delete process.env.URL_OWNER; delete process.env.DOMINIOS_TAXBRAERP; delete process.env.DOMINIOS_BLEND;
+    assert.equal(marcaDoHost('taxbraerp.com.br'), 'taxbraerp');
+    assert.equal(marcaDoHost('www.taxbraerp.com.br:443'), 'taxbraerp');
+    assert.equal(marcaDoHost('https://taxbraerp.com.br'), 'taxbraerp');
+    assert.equal(marcaDoHost('calculadorartc.blendit.com'), 'blend');
+    assert.equal(marcaDoHost('meu-app.replit.app'), 'blend');
+    // Endereço sem marca no nome: vale o Secret URL_OWNER como padrão, ou a lista de domínios.
+    process.env.URL_OWNER = 'taxbraERP';
+    assert.equal(marcaDoHost('meu-app.replit.app'), 'taxbraerp');
+    assert.equal(marcaDoHost('calculadorartc.blendit.com'), 'blend');
+    process.env.DOMINIOS_BLEND = 'meu-app.replit.app';
+    process.env.DOMINIOS_TAXBRAERP = 'simulador.parceiro.com.br';
+    assert.equal(marcaDoHost('meu-app.replit.app'), 'blend');
+    assert.equal(marcaDoHost('simulador.parceiro.com.br'), 'taxbraerp');
+  } finally {
+    for (const k of ['URL_OWNER', 'DOMINIOS_TAXBRAERP', 'DOMINIOS_BLEND']) {
+      if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k];
+    }
+  }
+});
+
+test('cada requisição usa a marca, o termo e os links do domínio acessado', async () => {
+  const express = require('express');
+  const m = require('../src/marca');
+  const { termoVersao, TERMO_VERSOES } = require('../src/auth');
+  const app = express();
+  app.use(m.porEndereco);
+  app.use(m.paginas);
+  app.get('/eu', async (req, res) => {
+    await new Promise((ok) => setTimeout(ok, 5)); // a marca segue depois de await
+    res.json({ marca: m.idMarca(), nome: m.marca().nome, termo: termoVersao(), link: m.enderecoPublico(req) });
+  });
+  const srv = await new Promise((ok) => { const s = app.listen(0, () => ok(s)); });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  // fetch não deixa trocar o Host: usa http.get, como faria o navegador em cada domínio.
+  const pedir = (host, caminho = '/eu') => new Promise((ok, falha) => {
+    require('node:http').get(`${base}${caminho}`, { headers: { host } }, (r) => {
+      let corpo = '';
+      r.on('data', (d) => { corpo += d; });
+      r.on('end', () => ok({ status: r.statusCode, text: async () => corpo, json: async () => JSON.parse(corpo) }));
+    }).on('error', falha);
+  });
+  try {
+    const [t, b] = await Promise.all([pedir('taxbraerp.com.br'), pedir('calculadorartc.blendit.com')]);
+    assert.deepEqual(await t.json(), { marca: 'taxbraerp', nome: 'taxbraERP', termo: TERMO_VERSOES.taxbraerp, link: 'http://taxbraerp.com.br' });
+    assert.deepEqual(await b.json(), { marca: 'blend', nome: 'Blend IT', termo: TERMO_VERSOES.blend, link: 'http://calculadorartc.blendit.com' });
+    assert.match(await (await pedir('taxbraerp.com.br', '/termo-de-uso.html')).text(), /taxbraERP 1\.0/);
+    assert.match(await (await pedir('calculadorartc.blendit.com', '/termo-de-uso.html')).text(), /BLEND IT CONSULTORIA/);
+    assert.equal((await pedir('calculadorartc.blendit.com', '/termo-de-uso-taxbraerp.html')).status, 404);
+    assert.match(await (await pedir('taxbraerp.com.br', '/inicio.html')).text(), /marcas\/taxbraerp\.png/);
+  } finally { srv.close(); }
+});

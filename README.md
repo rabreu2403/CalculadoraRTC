@@ -319,20 +319,28 @@ metatags de prévia de link (Open Graph) com a imagem `api/public/og-imagem.jpg`
 Os logos da SAP e da Receita Federal em `api/public/marcas/` são marcadores provisórios: troque pelos arquivos
 oficiais (mesmo nome) respeitando as regras de uso de cada marca.
 
-## Duas versões de exibição: Blend IT e taxbraERP (Secret `URL_OWNER`)
+## Duas versões de exibição pelo endereço: Blend IT e taxbraERP
 
-O mesmo app tem duas "caras", escolhidas pelo Secret **`URL_OWNER`**:
+Um deploy e um banco só atendem os dois domínios. A versão sai do **endereço acessado**:
 
-* ausente, vazio ou `Blend`: a versão Blend IT, como sempre foi;
-* `taxbraERP`: logo taxbraERP no topo, no login e nas telas internas, sem menção à Blend IT; "Especialistas em SAP
-  e Oracle" com os logos SAP e Oracle; rodapé sem a parceria SAP; texto dos especialistas em SAP e Oracle; carrossel
-  com os logos das empresas parceiras ativas no fim da página inicial; emails assinados por taxbraERP.
+* endereço com `taxbra` no nome (ex.: `taxbraerp.com.br`, `www.taxbraerp.com.br`): versão **taxbraERP**: logo taxbraERP
+  no topo, no login e nas telas internas, sem menção à Blend IT; "Especialistas em SAP e Oracle" com os logos SAP e
+  Oracle; rodapé sem a parceria SAP; texto dos especialistas em SAP e Oracle; carrossel das empresas parceiras ativas no
+  fim da página inicial; termo de uso próprio; emails assinados por taxbraERP;
+* endereço com `blendit` no nome (ex.: `calculadorartc.blendit.com`): versão **Blend IT**, como sempre foi;
+* qualquer outro endereço (ex.: o `*.replit.app`): o Secret opcional `URL_OWNER` decide (`taxbraERP` ou `Blend`; sem ele, Blend IT).
+
+Secrets opcionais: `DOMINIOS_TAXBRAERP` e `DOMINIOS_BLEND` (domínios separados por vírgula) para endereços sem a marca
+no nome; `URL_PUBLICA` com um endereço de cada marca (ex.: `https://calculadorartc.blendit.com,https://taxbraerp.com.br`)
+fixa o endereço usado nos links dos emails, no canonical e no sitemap de cada versão. Sem ele, vale o endereço acessado.
+Os avisos da central de ajuda para o usuário saem com a marca do termo que ele assinou no cadastro.
+O login é separado por domínio (o cookie de sessão é de cada endereço); a conta é a mesma.
 
 Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas versões. Nas páginas, o trecho entre
 `<!--se:taxbraerp-->` e `<!--/se-->` só aparece na versão taxbraERP, e o entre `<!--se:blend-->` e `<!--/se-->`, só na
 Blend (ver `api/src/marca.js`).
 
-**Termo de uso:** cada versão tem o seu. Na taxbraERP, `/termo-de-uso.html` entrega `api/public/termo-de-uso-taxbraerp.html`
+**Termo de uso:** cada versão tem o seu, e o cadastro grava o termo do domínio usado. Na taxbraERP, `/termo-de-uso.html` entrega `api/public/termo-de-uso-taxbraerp.html`
 (cita a taxbraERP e os parceiros, versão `taxbraERP 1.0`); na Blend, esse arquivo não abre. A versão aceita fica gravada
 na conta, e o painel de usuários mostra qual termo cada pessoa assinou: `blendit` ou `taxbraerp` (também no CSV e no
 filtro). Os trechos entre colchetes `[ ]` do termo taxbraERP (razão social, CNPJ, endereço, DPO, contato, foro) precisam

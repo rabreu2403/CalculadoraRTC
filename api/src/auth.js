@@ -298,12 +298,8 @@ rotas.post('/login', rota(entrarComSenha));
 rotas.post('/entrar-senha', rota(entrarComSenha)); // nome antigo, mantido para quem já usa
 
 /** Endereço público do app para montar o link do email. */
-function enderecoApp(req) {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
-  const replit = String(process.env.REPLIT_DOMAINS || '').split(',')[0].trim();
-  if (replit) return `https://${replit}`;
-  return `${req.protocol}://${req.get('host')}`;
-}
+// O link segue o domínio pelo qual a pessoa pediu (Blend IT ou taxbraERP), ver enderecoPublico em src/marca.js.
+const enderecoApp = (req) => require('./marca').enderecoPublico(req);
 
 /** "Esqueci minha senha": a resposta é sempre a mesma, exista ou não a conta. */
 rotas.post('/esqueci', rota(async (req, res) => {

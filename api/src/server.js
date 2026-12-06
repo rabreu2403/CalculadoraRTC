@@ -25,6 +25,8 @@ const marca = require('./marca');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" e endereço acessado (X-Forwarded-*)
+app.use(marca.porEndereco); // Blend IT ou taxbraERP conforme o endereço acessado (ver src/marca.js)
 app.use('/api/ajuda', express.json({ limit: ajuda.LIMITE_JSON })); // mensagens com imagens coladas
 app.use(express.json({ limit: '8mb' })); // cabe o XML importado junto com a nota
 const corpoXml = express.text({ type: ['application/xml', 'text/xml', 'text/plain', 'application/octet-stream'], limit: '6mb' });
@@ -32,7 +34,6 @@ const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stre
 const corpoZip = express.raw({ type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'], limit: massa.MAX_ZIP });
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
-app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
 app.use(divulgacao.rotas); // páginas públicas /inicio e /calculadora-rtc, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', ajuda.rotasPublicas); // aberto: pedido de contato de especialista da página /inicio
@@ -437,7 +438,7 @@ app.get('/api/atualizacoes', rota(async (req, res) => {
 // ---------------------------------------------------------------- Web
 
 const publico = path.join(__dirname, '..', 'public');
-app.use(marca.paginas); // páginas .html com a marca do Secret URL_OWNER (Blend IT ou taxbraERP)
+app.use(marca.paginas); // páginas .html com a marca do endereço acessado (Blend IT ou taxbraERP)
 app.use(express.static(publico, { index: 'index.html' }));
 const enviarPagina = (arquivo) => (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(marca.pagina(arquivo));
 app.get(['/notas/:id/espelho'], enviarPagina('espelho.html'));

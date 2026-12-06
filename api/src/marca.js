@@ -1,16 +1,23 @@
 'use strict';
 
-// Duas versões de exibição do mesmo app, escolhidas pelo Secret URL_OWNER:
-//  - ausente, vazio ou "Blend": a versão Blend IT, exatamente como sempre foi;
-//  - "taxbraERP": logo taxbraERP no topo e no login, sem menção à Blend IT, especialistas em SAP e Oracle,
-//    rodapé sem a parceria SAP e carrossel das empresas parceiras na página inicial.
-// Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas: só muda o que aparece na tela.
+// Duas versões de exibição do mesmo app, num deploy e num banco só, escolhidas pelo ENDEREÇO acessado:
+//  - Blend IT: a versão de sempre (ex.: calculadorartc.blendit.com);
+//  - taxbraERP: logo taxbraERP no topo e no login, sem menção à Blend IT, especialistas em SAP e Oracle,
+//    rodapé sem a parceria SAP, carrossel das empresas parceiras e termo de uso próprio (ex.: taxbraerp.com.br).
+// Endereço com "taxbra" no nome (ou listado no Secret DOMINIOS_TAXBRAERP) abre a taxbraERP; um listado em
+// DOMINIOS_BLEND abre a Blend; qualquer outro usa o Secret URL_OWNER como padrão (sem ele, Blend IT).
+// Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas: só muda o que aparece na tela e nos emails.
 //
 // Nas páginas (api/public/*.html), um trecho entre <!--se:taxbraerp--> e <!--/se--> só sai na versão
 // taxbraERP; um entre <!--se:blend--> e <!--/se-->, só na versão Blend. {{MARCA}} vira "blend" ou "taxbraerp".
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { AsyncLocalStorage } = require('node:async_hooks');
+
+const env = process.env;
+// A marca da requisição em andamento (definida pelo endereço acessado, ver porEndereco abaixo).
+const contexto = new AsyncLocalStorage();
 
 const MARCAS = {
   blend: {
@@ -32,13 +39,63 @@ const MARCAS = {
 };
 
 /** "taxbraERP" (sem diferenciar maiúsculas, espaços ou pontuação) → taxbraerp; qualquer outro valor → blend. */
-function idMarca(valor = process.env.URL_OWNER) {
+function lerMarca(valor) {
   const v = String(valor ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   return v.startsWith('taxbra') ? 'taxbraerp' : 'blend';
 }
 
-/** A marca em uso agora (lida a cada chamada: trocar o Secret e reiniciar basta). */
-const marca = (valor) => MARCAS[idMarca(valor)];
+/**
+ * A marca em uso: com um valor, a desse valor ("taxbraERP", "Blend"...); sem valor, a do endereço da requisição
+ * em andamento ou, fora de uma requisição (tarefas agendadas), a do Secret URL_OWNER.
+ */
+function idMarca(...valor) {
+  if (valor.length) return lerMarca(valor[0]);
+  return contexto.getStore()?.id || lerMarca(env.URL_OWNER);
+}
+
+const marca = (...valor) => MARCAS[idMarca(...valor)];
+
+const lista = (texto) => String(texto || '').split(/[\s,;]+/).map((d) => d.trim().toLowerCase()).filter(Boolean);
+const nomeDoHost = (host) => String(host || '').toLowerCase().replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
+const casa = (host, dominio) => host === dominio || host.endsWith(`.${dominio}`);
+
+/** A marca de um endereço: "taxbraerp.com.br", "www.taxbraerp.com.br" → taxbraerp; "calculadorartc.blendit.com" → blend. */
+function marcaDoHost(host) {
+  const h = nomeDoHost(host);
+  if (h) {
+    if (lista(env.DOMINIOS_TAXBRAERP).some((d) => casa(h, nomeDoHost(d)))) return 'taxbraerp';
+    if (lista(env.DOMINIOS_BLEND).some((d) => casa(h, nomeDoHost(d)))) return 'blend';
+    if (h.includes('taxbra')) return 'taxbraerp';
+    if (h.includes('blendit') || h.includes('blend-it')) return 'blend';
+  }
+  return lerMarca(env.URL_OWNER);
+}
+
+/** Middleware: toda a requisição (páginas, API e emails que ela dispara) usa a marca do endereço acessado. */
+function porEndereco(req, res, next) {
+  const id = marcaDoHost(req.hostname || req.get('host'));
+  res.vary('Host');
+  contexto.run({ id }, next);
+}
+
+/** Roda fn com uma marca fixa (ex.: aviso por email para quem se cadastrou pela outra versão). */
+const comMarca = (id, fn) => contexto.run({ id: MARCAS[id] ? id : lerMarca(id) }, fn);
+
+/**
+ * Endereço público para links (emails, canonical, sitemap). Se um dos Secrets URL_PUBLICA ou APP_URL (um ou
+ * vários endereços separados por vírgula) for da marca em uso, vale ele; senão, o endereço que a pessoa acessou.
+ */
+function enderecoPublico(req) {
+  const id = idMarca();
+  const fixos = [...lista(env.URL_PUBLICA), ...lista(env.APP_URL)].map((u) => u.replace(/\/+$/, ''))
+    .filter((u) => /^https?:\/\/[^/\s]+$/i.test(u));
+  const daMarca = fixos.find((u) => marcaDoHost(u) === id);
+  if (daMarca) return daMarca;
+  const host = String(req?.get?.('host') || '').replace(/[^a-z0-9.:-]/gi, '');
+  if (host) return `${req.protocol}://${host}`;
+  const replit = lista(env.REPLIT_DOMAINS)[0];
+  return replit ? `https://${replit}` : (fixos[0] || 'http://localhost');
+}
 
 /** Mantém os trechos da marca pedida e tira os da outra. */
 function aplicarMarca(html, id = idMarca()) {
@@ -82,4 +139,4 @@ function paginas(req, res, next) {
   return res.set('Cache-Control', 'no-cache').type('html').send(pagina(arquivo));
 }
 
-module.exports = { ARQUIVO_DA_MARCA, MARCAS, idMarca, marca, aplicarMarca, modelo, pagina, paginas };
+module.exports = { ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };
