@@ -8,6 +8,10 @@
 // DOMINIOS_BLEND abre a Blend; qualquer outro usa o Secret URL_OWNER como padrão (sem ele, Blend IT).
 // Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas: só muda o que aparece na tela e nos emails.
 //
+// Atalho por caminho: /blendit (ou /blendit/qualquer/coisa) em qualquer domínio fixa a versão Blend IT naquele
+// navegador, como se a pessoa tivesse entrado por calculadorartc.blendit.com; /taxbraerp faz o mesmo com a taxbraERP.
+// A escolha fica num cookie ("marca", 1 ano) e vale até a pessoa usar o outro atalho.
+//
 // Nas páginas (api/public/*.html), um trecho entre <!--se:taxbraerp--> e <!--/se--> só sai na versão
 // taxbraERP; um entre <!--se:blend--> e <!--/se-->, só na versão Blend. {{MARCA}} vira "blend" ou "taxbraerp".
 
@@ -71,11 +75,36 @@ function marcaDoHost(host) {
   return lerMarca(env.URL_OWNER);
 }
 
-/** Middleware: toda a requisição (páginas, API e emails que ela dispara) usa a marca do endereço acessado. */
+const COOKIE = 'marca';
+const PREFIXO = { blend: 'blendit', taxbraerp: 'taxbraerp' }; // caminho do atalho de cada marca
+const DO_PREFIXO = { blendit: 'blend', taxbraerp: 'taxbraerp' };
+
+function marcaDoCookie(req) {
+  for (const parte of String(req.headers.cookie || '').split(';')) {
+    const [k, v] = parte.trim().split('=');
+    if (k === COOKIE && MARCAS[v]) return v;
+  }
+  return null;
+}
+
+/**
+ * Middleware: toda a requisição (páginas, API e emails que ela dispara) usa a marca do endereço acessado,
+ * ou a fixada pelo atalho /blendit ou /taxbraerp (cookie). O atalho grava o cookie e segue para o resto do caminho.
+ */
 function porEndereco(req, res, next) {
-  const id = marcaDoHost(req.hostname || req.get('host'));
+  const atalho = /^\/(blendit|taxbraerp)(\/.*)?$/i.exec(req.path);
+  if (atalho && (req.method === 'GET' || req.method === 'HEAD')) {
+    const id = DO_PREFIXO[atalho[1].toLowerCase()];
+    res.cookie(COOKIE, id, { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/', maxAge: 365 * 86400e3 });
+    const resto = `/${(atalho[2] || '/').replace(/^\/+/, '')}`; // nunca "//outro-site"
+    const consulta = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(302, resto + consulta);
+  }
   res.vary('Host');
-  contexto.run({ id }, next);
+  res.vary('Cookie');
+  const id = marcaDoCookie(req) || marcaDoHost(req.hostname || req.get('host'));
+  return contexto.run({ id }, next);
 }
 
 /** Roda fn com uma marca fixa (ex.: aviso por email para quem se cadastrou pela outra versão). */
@@ -92,7 +121,9 @@ function enderecoPublico(req) {
   const daMarca = fixos.find((u) => marcaDoHost(u) === id);
   if (daMarca) return daMarca;
   const host = String(req?.get?.('host') || '').replace(/[^a-z0-9.:-]/gi, '');
-  if (host) return `${req.protocol}://${host}`;
+  // No domínio da outra marca (atalho /blendit ou /taxbraerp), o link passa pelo atalho: abre na marca certa
+  // mesmo num navegador sem o cookie (ex.: o link do email aberto no celular).
+  if (host) return `${req.protocol}://${host}${marcaDoHost(host) === id ? '' : `/${PREFIXO[id]}`}`;
   const replit = lista(env.REPLIT_DOMAINS)[0];
   return replit ? `https://${replit}` : (fixos[0] || 'http://localhost');
 }

@@ -331,6 +331,11 @@ Um deploy e um banco só atendem os dois domínios. A versão sai do **endereço
 * endereço com `blendit` no nome (ex.: `calculadorartc.blendit.com`): versão **Blend IT**, como sempre foi;
 * qualquer outro endereço (ex.: o `*.replit.app`): o Secret opcional `URL_OWNER` decide (`taxbraERP` ou `Blend`; sem ele, Blend IT).
 
+**Atalho por caminho:** `/blendit` em qualquer domínio (ex.: `taxbraerp.com.br/blendit`) abre a versão Blend IT
+como se a pessoa tivesse entrado por `calculadorartc.blendit.com`; `/taxbraerp` faz o mesmo com a taxbraERP. A escolha fica
+gravada no navegador (cookie `marca`, 1 ano) e vale em todas as telas, no termo aceito e nos emails, até usar o outro
+atalho. Os links dos emails pedidos assim passam pelo atalho (ex.: `taxbraerp.com.br/blendit/nova-senha.html?...`).
+
 Secrets opcionais: `DOMINIOS_TAXBRAERP` e `DOMINIOS_BLEND` (domínios separados por vírgula) para endereços sem a marca
 no nome; `URL_PUBLICA` com um endereço de cada marca (ex.: `https://calculadorartc.blendit.com,https://taxbraerp.com.br`)
 fixa o endereço usado nos links dos emails, no canonical e no sitemap de cada versão. Sem ele, vale o endereço acessado.

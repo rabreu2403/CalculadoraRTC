@@ -174,3 +174,39 @@ test('email: remetente da marca do endereço acessado, os dois pelo mesmo Resend
     }
   }
 });
+
+test('atalho /blendit no domínio taxbraERP: versão Blend fixada por cookie, links passam pelo atalho', async () => {
+  const express = require('express');
+  const m = require('../src/marca');
+  const app = express();
+  app.use(m.porEndereco);
+  app.use(m.paginas);
+  app.get('/eu', (req, res) => res.json({ marca: m.idMarca(), link: m.enderecoPublico(req) }));
+  const srv = await new Promise((ok) => { const s = app.listen(0, () => ok(s)); });
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const pedir = (host, caminho, cookie) => new Promise((ok, falha) => {
+    require('node:http').get(`${base}${caminho}`, { headers: { host, ...(cookie ? { cookie } : {}) } }, (r) => {
+      let corpo = '';
+      r.on('data', (d) => { corpo += d; });
+      r.on('end', () => ok({ status: r.statusCode, headers: r.headers, corpo }));
+    }).on('error', falha);
+  });
+  try {
+    const r = await pedir('taxbraerp.com.br', '/blendit');
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.location, '/');
+    assert.match(r.headers['set-cookie'][0], /^marca=blend;/);
+    const sub = await pedir('taxbraerp.com.br', '/blendit/nova-senha.html?t=1.abc');
+    assert.equal(sub.headers.location, '/nova-senha.html?t=1.abc');
+    assert.equal((await pedir('taxbraerp.com.br', '/blendit//outro-site.com')).headers.location, '/outro-site.com');
+    // Com o cookie: tudo como na versão Blend, e o link do email volta pelo atalho.
+    const eu = JSON.parse((await pedir('taxbraerp.com.br', '/eu', 'marca=blend')).corpo);
+    assert.deepEqual(eu, { marca: 'blend', link: 'http://taxbraerp.com.br/blendit' });
+    assert.match((await pedir('taxbraerp.com.br', '/termo-de-uso.html', 'marca=blend')).corpo, /BLEND IT CONSULTORIA/);
+    // /taxbraerp volta para a taxbraERP; sem cookie, vale o domínio.
+    assert.match((await pedir('taxbraerp.com.br', '/taxbraerp')).headers['set-cookie'][0], /^marca=taxbraerp;/);
+    assert.deepEqual(JSON.parse((await pedir('taxbraerp.com.br', '/eu')).corpo), { marca: 'taxbraerp', link: 'http://taxbraerp.com.br' });
+    assert.deepEqual(JSON.parse((await pedir('calculadorartc.blendit.com', '/eu', 'marca=taxbraerp')).corpo),
+      { marca: 'taxbraerp', link: 'http://calculadorartc.blendit.com/taxbraerp' });
+  } finally { srv.close(); }
+});
