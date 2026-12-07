@@ -1,0 +1,84 @@
+'use strict';
+
+// Logo do site de cada versão (Blend IT ou taxbraERP), configurável pelo administrador: o endereço /marca/logo
+// entrega o logo da versão de quem chamou (domínio ou atalho /blendit, /taxbraerp). Sem logo cadastrado,
+// vale o arquivo padrão do repositório. "Voltar ao padrão" só limpa o cadastro; nada mais é apagado.
+
+const path = require('node:path');
+const express = require('express');
+const { pool } = require('./repositorio');
+const { MARCAS, idMarca } = require('./marca');
+const { lerLogo, lerUrl, enviarLogo, rota, ErroParceiro } = require('./parceiros');
+
+const PADRAO = {
+  blend: path.join(__dirname, '..', 'public', 'logo-blendit.png'),
+  taxbraerp: path.join(__dirname, '..', 'public', 'marcas', 'taxbraerp-logo.svg'),
+};
+
+async function logoCadastrado(id) {
+  const { rows } = await pool.query('SELECT logo, logo_tipo, atualizado_em FROM marca_logo WHERE marca = $1 AND logo IS NOT NULL', [id]);
+  return rows[0] || null;
+}
+
+async function entregar(res, id) {
+  let linha = null;
+  try { linha = await logoCadastrado(id); } catch { /* banco fora do ar: vale o padrão */ }
+  if (!linha) {
+    res.set('Cache-Control', 'no-cache');
+    return res.sendFile(PADRAO[id]);
+  }
+  return enviarLogo(res, linha, 'no-cache'); // troca de logo aparece na hora
+}
+
+// ---------------------------------------------------------------- Público
+
+const rotasPublicas = express.Router();
+rotasPublicas.get('/marca/logo', (req, res, next) => entregar(res, idMarca()).catch(next));
+rotasPublicas.get('/marca/logo/:id(blend|taxbraerp)', (req, res, next) => entregar(res, req.params.id).catch(next));
+
+// Clique no logo: vai para a "URL principal" cadastrada da versão; sem cadastro, o site padrão da marca.
+rotasPublicas.get('/marca/site', async (req, res) => {
+  const id = idMarca();
+  let url = null;
+  try {
+    const { rows } = await pool.query('SELECT url FROM marca_logo WHERE marca = $1', [id]);
+    url = rows[0]?.url || null;
+  } catch { /* banco fora do ar: vale o padrão */ }
+  res.set('Cache-Control', 'no-cache');
+  res.redirect(302, url || MARCAS[id].site);
+});
+
+// ---------------------------------------------------------------- Administrador
+
+const rotasAdmin = express.Router();
+rotasAdmin.use((req, res, next) => (req.usuario?.admin ? next() : res.status(403).json({ erro: 'Somente o administrador.' })));
+
+rotasAdmin.get('/', rota(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { rows } = await pool.query('SELECT marca, logo IS NOT NULL AS tem_logo, url, atualizado_em FROM marca_logo');
+  res.json(Object.values(MARCAS).map((m) => {
+    const r = rows.find((x) => x.marca === m.id);
+    return { id: m.id, nome: m.nome, personalizado: Boolean(r?.tem_logo), url: r?.url || null, urlPadrao: m.site,
+      atualizadoEm: r?.atualizado_em || null, logoUrl: `/marca/logo/${m.id}?v=${r ? new Date(r.atualizado_em).getTime() : 0}` };
+  }));
+}));
+
+// { logo: { tipo, base64 } } troca o logo; { logo: null } volta ao logo padrão. { url } muda a URL principal
+// (vazio = site padrão). Cada campo só muda se vier no corpo.
+rotasAdmin.put('/:id(blend|taxbraerp)', rota(async (req, res) => {
+  const corpo = req.body || {};
+  const temLogo = 'logo' in corpo;
+  const temUrl = 'url' in corpo;
+  if (!temLogo && !temUrl) throw new ErroParceiro('Nada para salvar.');
+  const logo = temLogo && corpo.logo ? lerLogo(corpo.logo) : null;
+  const url = temUrl ? lerUrl(corpo.url) : null;
+  await pool.query('INSERT INTO marca_logo (marca) VALUES ($1) ON CONFLICT (marca) DO NOTHING', [req.params.id]);
+  if (temLogo) {
+    await pool.query('UPDATE marca_logo SET logo = $2, logo_tipo = $3, atualizado_em = now() WHERE marca = $1',
+      [req.params.id, logo?.dados || null, logo?.tipo || null]);
+  }
+  if (temUrl) await pool.query('UPDATE marca_logo SET url = $2, atualizado_em = now() WHERE marca = $1', [req.params.id, url]);
+  res.json({ ok: true });
+}));
+
+module.exports = { rotasPublicas, rotasAdmin, PADRAO };

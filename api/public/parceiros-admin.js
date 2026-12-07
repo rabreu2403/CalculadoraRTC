@@ -23,16 +23,17 @@
     $('#lista-parceiros').innerHTML = lista.length ? lista.map((p) => `<tr>
       <td class="parceiro-logo">${p.logoUrl ? `<img src="${esc(p.logoUrl)}" alt="">` : '—'}</td>
       <td>${esc(p.nome)}</td>
+      <td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a>` : '—'}</td>
       <td><span class="selo ${p.ativo ? 'ok' : ''}">${p.ativo ? 'Ativo' : 'Inativo'}</span></td>
       <td class="sem-quebra">${dataHora(p.atualizadoEm)}</td>
       <td class="sem-quebra"><button type="button" class="sec" data-editar="${p.id}">Editar</button>
         <button type="button" class="sec" data-alternar="${p.id}">${p.ativo ? 'Inativar' : 'Ativar'}</button></td>
-    </tr>`).join('') : '<tr><td colspan="5" class="ajuda">Nenhuma empresa parceira cadastrada.</td></tr>';
+    </tr>`).join('') : '<tr><td colspan="6" class="ajuda">Nenhuma empresa parceira cadastrada.</td></tr>';
   }
 
   async function carregar() {
     try { lista = await chamar('/api/admin/parceiros'); mostrar(); } catch (e) {
-      $('#lista-parceiros').innerHTML = `<tr><td colspan="5" class="erro-txt">${esc(e.message)}</td></tr>`;
+      $('#lista-parceiros').innerHTML = `<tr><td colspan="6" class="erro-txt">${esc(e.message)}</td></tr>`;
     }
   }
 
@@ -64,7 +65,7 @@
     ev.preventDefault();
     msg('');
     const id = form.id.value;
-    const corpo = { nome: form.nome.value.trim(), ativo: form.ativo.checked };
+    const corpo = { nome: form.nome.value.trim(), url: form.url.value.trim(), ativo: form.ativo.checked };
     const arq = form.logo.files[0];
     if (corpo.nome.length < 2) return msg('Informe o nome da empresa parceira.', 'erro');
     if (!id && !arq) return msg('Escolha o arquivo do logo.', 'erro');
@@ -81,7 +82,7 @@
   });
 
   $('#parceiro-cancelar').addEventListener('click', () => { limpar(); msg(''); });
-  $('#parceiros-atualizar').addEventListener('click', carregar);
+  $('#parceiros-atualizar').addEventListener('click', () => { carregar(); carregarMarcas(); });
 
   $('#lista-parceiros').addEventListener('click', async (ev) => {
     const editar = ev.target.closest('[data-editar]');
@@ -91,6 +92,7 @@
       if (!p) return;
       form.id.value = p.id;
       form.nome.value = p.nome;
+      form.url.value = p.url || '';
       form.ativo.checked = p.ativo;
       form.logo.value = '';
       const previa = $('#parceiro-previa');
@@ -111,5 +113,64 @@
     }
   });
 
-  window.parceirosAdmin = { carregar };
+  // ------------------------------------------------ Logo do site de cada endereço (Blend IT e taxbraERP)
+  const ENDERECO = { blend: 'calculadorartc.blendit.com', taxbraerp: 'taxbraerp.com.br' };
+  let marcas = [];
+
+  function mostrarMarcas() {
+    $('#logos-site').innerHTML = marcas.map((m) => `<form class="logo-site" data-marca="${esc(m.id)}" autocomplete="off">
+      <div class="logo-site-cab"><strong>${esc(m.nome)}</strong> <small>chamado por ${esc(ENDERECO[m.id] || m.id)}</small>
+        <span class="selo ${m.personalizado ? 'ok' : ''}">${m.personalizado ? 'Logo enviado' : 'Logo padrão'}</span></div>
+      <div class="parceiro-previa logo-site-previa"><img src="${esc(m.logoUrl)}" alt="Logo atual de ${esc(m.nome)}"></div>
+      <label>Novo logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+      <label>URL principal <small>(opcional; vazio = ${esc(m.urlPadrao.replace(/^https?:\/\//, ''))})</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || '')}" placeholder="${esc(m.urlPadrao)}"></label>
+      <div class="acoes"><button type="submit">Salvar</button>
+        ${m.personalizado ? '<button type="button" class="sec" data-padrao>Voltar ao logo padrão</button>' : ''}</div>
+      <p class="mensagem" role="status"></p>
+    </form>`).join('');
+  }
+
+  async function carregarMarcas() {
+    try { marcas = await chamar('/api/admin/marcas'); mostrarMarcas(); } catch (e) {
+      $('#logos-site').innerHTML = `<p class="erro-txt">${esc(e.message)}</p>`;
+    }
+  }
+
+  const avisoMarca = (f, t, tipo) => { const m = f.querySelector('.mensagem'); m.textContent = t || ''; m.className = `mensagem ${tipo || ''}`; };
+
+  $('#logos-site').addEventListener('change', (ev) => {
+    if (ev.target.name !== 'logo') return;
+    const arq = ev.target.files[0];
+    if (arq) ev.target.form.querySelector('.logo-site-previa img').src = URL.createObjectURL(arq);
+  });
+
+  $('#logos-site').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const arq = f.logo.files[0];
+    if (arq && arq.size > MAX_LOGO) return avisoMarca(f, 'O logo pode ter até 1 MB.', 'erro');
+    const corpo = { url: f.url.value.trim() };
+    const botao = f.querySelector('[type=submit]');
+    botao.disabled = true;
+    try {
+      if (arq) corpo.logo = { tipo: arq.type, base64: await lerArquivo(arq) };
+      await chamar(`/api/admin/marcas/${f.dataset.marca}`, { method: 'PUT', body: JSON.stringify(corpo) });
+      await carregarMarcas();
+      avisoMarca($(`#logos-site [data-marca="${f.dataset.marca}"]`), 'Salvo. Já vale para quem abrir o site.', 'ok');
+    } catch (e) { avisoMarca(f, e.message, 'erro'); botao.disabled = false; }
+  });
+
+  $('#logos-site').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-padrao]');
+    if (!b) return;
+    const f = b.form;
+    b.disabled = true;
+    try {
+      await chamar(`/api/admin/marcas/${f.dataset.marca}`, { method: 'PUT', body: JSON.stringify({ logo: null }) });
+      await carregarMarcas();
+      avisoMarca($(`#logos-site [data-marca="${f.dataset.marca}"]`), 'Voltou ao logo padrão.', 'ok');
+    } catch (e) { avisoMarca(f, e.message, 'erro'); b.disabled = false; }
+  });
+
+  window.parceirosAdmin = { carregar: () => Promise.all([carregar(), carregarMarcas()]) };
 })();

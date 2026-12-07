@@ -21,6 +21,7 @@ const { comparar } = require('./comparacao');
 const uso = require('./uso');
 const ajuda = require('./ajuda');
 const parceiros = require('./parceiros');
+const logoMarca = require('./logo-marca');
 const marca = require('./marca');
 
 const app = express();
@@ -34,7 +35,8 @@ const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stre
 const corpoZip = express.raw({ type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'], limit: massa.MAX_ZIP });
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
-app.use(divulgacao.rotas); // páginas públicas /inicio e /calculadora-rtc, robots.txt e sitemap.xml
+app.use(divulgacao.rotas);
+app.use(logoMarca.rotasPublicas); // /marca/logo: logo do site da versão de quem chamou // páginas públicas /inicio e /calculadora-rtc, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', ajuda.rotasPublicas); // aberto: pedido de contato de especialista da página /inicio
 app.use('/api', parceiros.rotasPublicas); // aberto: logos das empresas parceiras ativas (carrossel do /inicio)
@@ -43,6 +45,7 @@ app.use('/api', (req, res, next) => {
   return auth.exigirLogin(req, res, next);
 });
 app.use('/api/conta', auth.rotasConta);
+app.use('/api/admin/marcas', logoMarca.rotasAdmin); // logo do site de cada versão (só o administrador)
 app.use('/api/admin/parceiros', parceiros.rotasAdmin); // cadastro de empresas parceiras (só o administrador)
 app.use('/api/admin', auth.rotasAdmin);
 app.use('/api/ajuda', ajuda.rotas); // central de ajuda: chamados com o suporte

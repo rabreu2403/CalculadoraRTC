@@ -9,6 +9,7 @@ const { pool } = require('./repositorio');
 
 const MAX_LOGO = 1024 * 1024; // 1 MB
 const MAX_NOME = 120;
+const MAX_URL = 300;
 // Tipos aceitos e a assinatura dos primeiros bytes de cada um (o SVG é texto e é conferido à parte).
 const TIPOS = {
   'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
@@ -27,7 +28,31 @@ const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
   return next(e);
 });
 
-/** Valida { nome, ativo, logo: { tipo, base64 } }. Em edição (parcial = true), cada campo é opcional. */
+/** Arquivo de logo vindo da tela ({ tipo, base64 }): confere tipo, tamanho e os primeiros bytes. */
+function lerLogo(logo) {
+  const tipo = String(logo?.tipo || '').toLowerCase();
+  if (!TIPOS[tipo]) throw new ErroParceiro('O logo precisa ser PNG, JPG, WEBP, GIF ou SVG.');
+  const dados = Buffer.from(String(logo.base64 || '').replace(/^data:[^,]*,/, ''), 'base64');
+  if (!dados.length) throw new ErroParceiro('O arquivo do logo está vazio.');
+  if (dados.length > MAX_LOGO) throw new ErroParceiro('O logo pode ter até 1 MB.');
+  if (!TIPOS[tipo](dados)) throw new ErroParceiro('O arquivo não parece ser uma imagem desse tipo.');
+  return { tipo, dados };
+}
+
+/** Site do parceiro (opcional): "blendit.com" vira "https://blendit.com"; vazio apaga. Só http(s). */
+function lerUrl(valor) {
+  let texto = String(valor ?? '').trim();
+  if (!texto) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(texto)) texto = `https://${texto.replace(/^\/+/, '')}`;
+  let url;
+  try { url = new URL(texto); } catch { url = null; }
+  if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes('.') || texto.length > MAX_URL) {
+    throw new ErroParceiro('Informe um endereço de site válido (ex.: https://www.empresa.com.br) ou deixe em branco.');
+  }
+  return url.href;
+}
+
+/** Valida { nome, ativo, url, logo: { tipo, base64 } }. Em edição (parcial = true), cada campo é opcional. */
 function validar(corpo, parcial = false) {
   const saida = {};
   if (!parcial || corpo?.nome !== undefined) {
@@ -36,16 +61,12 @@ function validar(corpo, parcial = false) {
     if (nome.length > MAX_NOME) throw new ErroParceiro(`O nome pode ter até ${MAX_NOME} caracteres.`);
     saida.nome = nome;
   }
+  if (corpo?.url !== undefined) saida.url = lerUrl(corpo.url);
+  else if (!parcial) saida.url = null;
   if (corpo?.ativo !== undefined) saida.ativo = Boolean(corpo.ativo);
   else if (!parcial) saida.ativo = true;
   if (corpo?.logo) {
-    const tipo = String(corpo.logo.tipo || '').toLowerCase();
-    if (!TIPOS[tipo]) throw new ErroParceiro('O logo precisa ser PNG, JPG, WEBP, GIF ou SVG.');
-    const dados = Buffer.from(String(corpo.logo.base64 || '').replace(/^data:[^,]*,/, ''), 'base64');
-    if (!dados.length) throw new ErroParceiro('O arquivo do logo está vazio.');
-    if (dados.length > MAX_LOGO) throw new ErroParceiro('O logo pode ter até 1 MB.');
-    if (!TIPOS[tipo](dados)) throw new ErroParceiro('O arquivo não parece ser uma imagem desse tipo.');
-    saida.logo = { tipo, dados };
+    saida.logo = lerLogo(corpo.logo);
   } else if (!parcial) {
     throw new ErroParceiro('Escolha o arquivo do logo.');
   }
@@ -57,18 +78,19 @@ const paraTela = (p) => ({
   id: Number(p.id),
   nome: p.nome,
   ativo: p.ativo,
+  url: p.url || null,
   temLogo: Boolean(p.tem_logo),
   logoUrl: p.tem_logo ? `/api/parceiros/${p.id}/logo?v=${versao(p)}` : null,
   criadoEm: p.criado_em,
   atualizadoEm: p.atualizado_em,
 });
-const COLUNAS = 'id, nome, ativo, logo IS NOT NULL AS tem_logo, criado_em, atualizado_em';
+const COLUNAS = 'id, nome, url, ativo, logo IS NOT NULL AS tem_logo, criado_em, atualizado_em';
 
 /** Entrega o logo. SVG vai com uma política que impede script, para não virar porta de ataque. */
-function enviarLogo(res, linha) {
+function enviarLogo(res, linha, cache = 'public, max-age=86400') {
   res.set({
     'Content-Type': linha.logo_tipo,
-    'Cache-Control': 'public, max-age=86400',
+    'Cache-Control': cache,
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
   });
@@ -82,7 +104,7 @@ const rotasPublicas = express.Router();
 rotasPublicas.get('/parceiros', rota(async (req, res) => {
   const { rows } = await pool.query(`SELECT ${COLUNAS} FROM parceiro WHERE ativo AND logo IS NOT NULL ORDER BY lower(nome), id`);
   res.set('Cache-Control', 'no-cache');
-  res.json(rows.map((p) => ({ id: Number(p.id), nome: p.nome, logoUrl: paraTela(p).logoUrl })));
+  res.json(rows.map((p) => ({ id: Number(p.id), nome: p.nome, url: p.url || null, logoUrl: paraTela(p).logoUrl })));
 }));
 
 // Logo de parceiro ativo: aberto a todos. Os inativos só o administrador vê (rota abaixo).
@@ -113,8 +135,8 @@ rotasAdmin.get('/:id(\\d+)/logo', rota(async (req, res) => {
 rotasAdmin.post('/', rota(async (req, res) => {
   const p = validar(req.body);
   const { rows } = await pool.query(
-    `INSERT INTO parceiro (nome, ativo, logo, logo_tipo) VALUES ($1, $2, $3, $4) RETURNING ${COLUNAS}`,
-    [p.nome, p.ativo, p.logo.dados, p.logo.tipo]);
+    `INSERT INTO parceiro (nome, ativo, logo, logo_tipo, url) VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUNAS}`,
+    [p.nome, p.ativo, p.logo.dados, p.logo.tipo, p.url]);
   res.status(201).json(paraTela(rows[0]));
 }));
 
@@ -125,6 +147,7 @@ rotasAdmin.put('/:id(\\d+)', rota(async (req, res) => {
   const definir = (coluna, valor) => { valores.push(valor); sets.push(`${coluna} = $${valores.length}`); };
   if (p.nome !== undefined) definir('nome', p.nome);
   if (p.ativo !== undefined) definir('ativo', p.ativo);
+  if (p.url !== undefined) definir('url', p.url);
   if (p.logo) { definir('logo', p.logo.dados); definir('logo_tipo', p.logo.tipo); }
   if (!sets.length) throw new ErroParceiro('Nada para alterar.');
   const { rows } = await pool.query(
@@ -133,4 +156,4 @@ rotasAdmin.put('/:id(\\d+)', rota(async (req, res) => {
   res.json(paraTela(rows[0]));
 }));
 
-module.exports = { rotasPublicas, rotasAdmin, validar, ErroParceiro, MAX_LOGO };
+module.exports = { rotasPublicas, rotasAdmin, validar, lerUrl, lerLogo, enviarLogo, rota, ErroParceiro, MAX_LOGO };

@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="topo">
-  <!--se:blend--><a class="logo-fundo" href="https://blendit.com" target="_blank" rel="noopener" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="https://taxbraerp.com.br" target="_blank" rel="noopener" title="taxbraERP"><img src="/marcas/taxbraerp-logo.svg" alt="taxbraERP" width="124" height="23"></a><!--/se-->
+  <!--se:blend--><a class="logo-fundo" href="/marca/site" target="_blank" rel="noopener" title="Blend IT"><img src="/marca/logo" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="/marca/site" target="_blank" rel="noopener" title="taxbraERP"><img src="/marca/logo" alt="taxbraERP" width="124" height="23"></a><!--/se-->
   <div class="marca">
     <strong>Simulador de Nota Fiscal</strong>
     <span>CBS · IBS · Reforma Tributária — calculadoras oficiais da Receita Federal</span>
@@ -246,6 +246,16 @@
   <section id="aba-parceiros" class="painel oculto">
     <div class="cartao">
       <div class="titulo-linha">
+        <h2>Logo do site <small>um para cada endereço</small></h2>
+      </div>
+      <p class="ajuda">Cada endereço que chama a calculadora mostra a sua versão (também pelos atalhos de teste).
+        O logo enviado aqui aparece no topo e no login das páginas daquele endereço. A URL principal é o site aberto ao
+        clicar no logo dentro da calculadora.</p>
+      <div class="logos-site" id="logos-site"><p class="ajuda">Carregando...</p></div>
+    </div>
+
+    <div class="cartao">
+      <div class="titulo-linha">
         <h2>Empresas parceiras <small>painel do administrador</small></h2>
         <div class="acoes"><button type="button" class="sec" id="parceiros-atualizar">Atualizar</button></div>
       </div>
@@ -255,6 +265,7 @@
         <input type="hidden" name="id">
         <label>Nome da empresa <input name="nome" maxlength="120" required></label>
         <label>Logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+        <label>Site da empresa <small>(opcional; o logo no carrossel vira link)</small> <input name="url" type="text" inputmode="url" maxlength="300" placeholder="https://www.empresa.com.br"></label>
         <label class="marcar"><input name="ativo" type="checkbox" checked> Ativo</label>
         <div class="parceiro-previa" id="parceiro-previa" hidden><img alt="Prévia do logo"></div>
         <div class="acoes">
@@ -264,7 +275,7 @@
         <p class="mensagem" id="parceiro-msg" role="status"></p>
       </form>
       <div class="tabela-rolagem"><table class="lista parceiros-tabela">
-        <thead><tr><th>Logo</th><th>Nome</th><th>Situação</th><th>Atualizado em</th><th></th></tr></thead>
+        <thead><tr><th>Logo</th><th>Nome</th><th>Site</th><th>Situação</th><th>Atualizado em</th><th></th></tr></thead>
         <tbody id="lista-parceiros"></tbody>
       </table></div>
     </div>
