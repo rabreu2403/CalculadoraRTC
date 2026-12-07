@@ -25,7 +25,7 @@
   <!--se:blend--><meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP."><!--/se--><!--se:taxbraerp--><meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas no motor de cálculo do SAP e do Oracle."><!--/se-->
   <meta name="twitter:image" content="{{URL_BASE}}/<!--se:blend-->og-imagem.jpg<!--/se--><!--se:taxbraerp-->og-imagem-taxbraerp.jpg<!--/se-->">
 
-  <!--se:blend--><link rel="icon" href="/favicon.ico" sizes="any"><!--/se--><!--se:taxbraerp--><link rel="icon" href="/marcas/taxbraerp-icone.png" type="image/png"><!--/se-->
+  <!--se:blend--><link rel="icon" href="/favicon.ico" sizes="any"><!--/se--><!--se:taxbraerp--><link rel="icon" href="/marcas/taxbraerp-icone.svg" type="image/svg+xml"><!--/se-->
   <link rel="stylesheet" href="/estilo.css">
   <link rel="stylesheet" href="/inicio.css">
   <script type="application/ld+json">
@@ -38,7 +38,7 @@
 <body class="inicio">
 
 <header class="ini-topo">
-  <!--se:blend--><a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="/inicio" title="taxbraERP"><img src="/marcas/taxbraerp.png" alt="taxbraERP · Reforma Tributária de Consumo" width="173" height="42"></a><!--/se-->
+  <!--se:blend--><a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="/inicio" title="taxbraERP"><img src="/marcas/taxbraerp-logo.svg" alt="taxbraERP" width="150" height="28"></a><!--/se-->
   <nav class="ini-nav">
     <a href="#como">Como funciona</a>
     <a href="/calculadora-rtc">Reforma Tributária</a>
@@ -71,7 +71,11 @@
     <!--se:blend--><figure><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><figcaption>Especialistas em SAP</figcaption></figure><!--/se--><!--se:taxbraerp--><figure><span class="ini-marcas-par"><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><span class="logo-fundo"><img src="/marcas/oracle.svg" alt="Oracle ERP" height="34"></span></span><figcaption>Especialistas em SAP e Oracle</figcaption></figure><!--/se-->
   </section>
 
-  <section class="ini-noticia">
+  <!--se:taxbraerp--><section class="ini-missao" aria-label="Nossa missão">
+    <p class="ini-missao-rotulo">Nossa missão</p>
+    <p class="ini-missao-texto">Ajudar as empresas com soluções simples para evitar grandes problemas com a RTC.</p>
+  </section>
+  <!--/se--><section class="ini-noticia">
     <blockquote>
       “Calculadora passa a ser oferecida de forma aberta, gratuita e em código aberto para toda a sociedade.”
     </blockquote>
@@ -183,7 +187,8 @@
   <p>SAP e o selo SAP Silver Partner são marcas registradas da SAP SE na Alemanha e em outros países. A Blend IT é
     parceira SAP (Silver Partner) e não é afiliada à Receita Federal; o nome da Receita aparece apenas para identificar
     as calculadoras oficiais usadas.</p>
-  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <!--/se--><!--se:taxbraerp--><p>Simulador independente. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
+  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <!--/se--><!--se:taxbraerp--><p class="ini-rodape-marca"><img src="/marcas/taxbraerp-logo.svg" alt="taxbraERP" width="129" height="24"><span>Nossa missão é ajudar as empresas com soluções simples para evitar grandes problemas com a RTC.</span></p>
+  <p>Simulador independente. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
     pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
   <p>SAP e Oracle são marcas registradas de seus respectivos titulares. O simulador não é afiliado à SAP, à Oracle nem à
     Receita Federal; esses nomes aparecem apenas para identificar os ERPs atendidos e as calculadoras oficiais usadas.</p>

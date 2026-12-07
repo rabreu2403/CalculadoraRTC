@@ -51,7 +51,8 @@ test('versão taxbraERP: logo taxbraERP, sem Blend IT, especialistas em SAP e Or
     assert.doesNotMatch(html, /Blend IT|blendit|BLEND IT/i, `${f}: menciona a Blend IT`);
   }
   const inicio = pagina('inicio.html', 'taxbraerp');
-  assert.match(inicio, /src="\/marcas\/taxbraerp\.png"/);
+  assert.match(inicio, /src="\/marcas\/taxbraerp-logo\.svg"/);
+  assert.match(inicio, /soluções simples para evitar grandes problemas com a RTC/);
   assert.match(inicio, /Especialistas em SAP e Oracle/);
   assert.match(inicio, /src="\/marcas\/oracle\.svg"/);
   assert.doesNotMatch(inicio, /Desenvolvido por/);
@@ -59,8 +60,8 @@ test('versão taxbraERP: logo taxbraERP, sem Blend IT, especialistas em SAP e Or
   assert.match(inicio, /Nossos parceiros trabalham com a tributação no ERP SAP e Oracle no dia a dia/);
   assert.match(inicio, /id="parceiros-faixa"/);
   assert.match(inicio, /confira os valores que o seu ERP SAP ou Oracle calcula\./);
-  assert.match(pagina('entrar.html', 'taxbraerp'), /src="\/marcas\/taxbraerp-completo\.png"/);
-  for (const f of ['marcas/taxbraerp.png', 'marcas/taxbraerp-completo.png', 'marcas/taxbraerp-icone.png', 'marcas/oracle.svg', 'og-imagem-taxbraerp.jpg']) {
+  assert.match(pagina('entrar.html', 'taxbraerp'), /src="\/marcas\/taxbraerp-logo\.svg"/);
+  for (const f of ['marcas/taxbraerp-logo.svg', 'marcas/taxbraerp-icone.svg', 'marcas/oracle.svg', 'og-imagem-taxbraerp.jpg']) {
     assert.ok(fs.existsSync(path.join(PUBLICO, f)), `falta ${f}`);
   }
 });
@@ -151,7 +152,7 @@ test('cada requisição usa a marca, o termo e os links do domínio acessado', a
     assert.match(await (await pedir('taxbraerp.com.br', '/termo-de-uso.html')).text(), /taxbraERP 1\.0/);
     assert.match(await (await pedir('calculadorartc.blendit.com', '/termo-de-uso.html')).text(), /BLEND IT CONSULTORIA/);
     assert.equal((await pedir('calculadorartc.blendit.com', '/termo-de-uso-taxbraerp.html')).status, 404);
-    assert.match(await (await pedir('taxbraerp.com.br', '/inicio.html')).text(), /marcas\/taxbraerp\.png/);
+    assert.match(await (await pedir('taxbraerp.com.br', '/inicio.html')).text(), /marcas\/taxbraerp-logo\.svg/);
   } finally { srv.close(); }
 });
 
