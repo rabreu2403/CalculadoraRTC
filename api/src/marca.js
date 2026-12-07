@@ -128,11 +128,20 @@ function enderecoPublico(req) {
   return replit ? `https://${replit}` : (fixos[0] || 'http://localhost');
 }
 
-/** Mantém os trechos da marca pedida e tira os da outra. */
+// Tema de cada versão escolhido na aba Configuração: 'claro', 'escuro' ou automático (segue o aparelho).
+// Fica em memória para montar a página sem consultar o banco; logo-marca.js carrega e atualiza.
+const TEMAS = {};
+const TEMA_HTML = { claro: 'light', escuro: 'dark' };
+function definirTema(id, tema) { TEMAS[id] = TEMA_HTML[tema] ? tema : 'auto'; }
+const temaDe = (id = idMarca()) => TEMAS[id] || 'auto';
+
+/** Mantém os trechos da marca pedida e tira os da outra, e aplica o tema da versão. */
 function aplicarMarca(html, id = idMarca()) {
+  const tema = TEMA_HTML[temaDe(id)];
   return String(html)
     .replace(/<!--se:([a-z0-9,]+)-->([\s\S]*?)<!--\/se-->/g, (_, quem, trecho) => (quem.split(',').includes(id) ? trecho : ''))
-    .replace(/\{\{MARCA\}\}/g, id);
+    .replace(/\{\{MARCA\}\}/g, id)
+    .replace(/<html(?![^>]*data-theme)([^>]*)>/i, (tag, resto) => (tema ? `<html${resto} data-theme="${tema}">` : tag));
 }
 
 // Relê o HTML quando o arquivo muda (ex.: depois do npm run atualizar), sem precisar reiniciar.
@@ -170,4 +179,4 @@ function paginas(req, res, next) {
   return res.set('Cache-Control', 'no-cache').type('html').send(pagina(arquivo));
 }
 
-module.exports = { ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };
+module.exports = { definirTema, temaDe, ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };

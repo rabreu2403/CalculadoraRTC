@@ -257,6 +257,8 @@
         <label>Nome da empresa <input name="nome" maxlength="120" required></label>
         <label>Logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
         <label>Site da empresa <small>(opcional; o logo no carrossel vira link)</small> <input name="url" type="text" inputmode="url" maxlength="300" placeholder="https://www.empresa.com.br"></label>
+        <div class="acoes parceiro-sugerir"><button type="button" class="sec" id="parceiro-sugerir">Sugerir logo pelo site</button></div>
+        <div class="parceiro-sugestoes" id="parceiro-sugestoes" hidden></div>
         <label class="marcar"><input name="ativo" type="checkbox" checked> Ativo</label>
         <div class="parceiro-previa" id="parceiro-previa" hidden><img alt="Prévia do logo"></div>
         <div class="acoes">
@@ -276,11 +278,11 @@
   <section id="aba-configuracao" class="painel oculto">
     <div class="cartao">
       <div class="titulo-linha">
-        <h2>Versões por endereço <small>logo, URL e termo de uso de cada chamadora</small></h2>
+        <h2>Versões por endereço <small>logo, URL, tema e termo de uso de cada chamadora</small></h2>
       </div>
       <p class="ajuda">Cada endereço que chama a calculadora mostra a sua versão (também pelos atalhos de teste).
         O logo aparece no topo e no login das páginas daquele endereço, a URL principal é o site aberto ao clicar no logo
-        dentro da calculadora e o termo de uso é o que o usuário aceita ao se cadastrar por aquele endereço.</p>
+        dentro da calculadora, o tema define claro ou escuro para todos que entram por ali e o termo de uso é o que o usuário aceita ao se cadastrar por aquele endereço.</p>
       <div class="logos-site" id="logos-site"><p class="ajuda">Carregando...</p></div>
     </div>
   </section>

@@ -13,6 +13,12 @@
     --ajd-alerta: #e0a440; --ajd-erro: #f07167; --ajd-aviso: #f2665c;
   }
 }
+/* Tema escuro escolhido na aba Configuração (vale mesmo com o aparelho no modo claro). */
+:root[data-theme="dark"] .ajd {
+  --ajd-fundo: #12161c; --ajd-cartao: #1b212a; --ajd-texto: #e5e9ef; --ajd-suave: #9aa5b4; --ajd-borda: #2e3743;
+  --ajd-primaria: #5aa2f0; --ajd-primaria-escura: #3d8be0; --ajd-realce: #1f2d3d; --ajd-ok: #4cc283;
+  --ajd-alerta: #e0a440; --ajd-erro: #f07167; --ajd-aviso: #f2665c;
+}
 .ajd *, .ajd *::before, .ajd *::after { box-sizing: border-box; }
 .ajd button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--ajd-primaria); background: var(--ajd-primaria); color: #fff; padding: 8px 14px; }
 .ajd button:hover { background: var(--ajd-primaria-escura); }

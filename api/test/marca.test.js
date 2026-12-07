@@ -233,3 +233,64 @@ test('parceiros: site opcional, sem protocolo vira https, vazio apaga, só http(
   assert.throws(() => lerUrl('sem ponto'), /endereço/);
   assert.equal(validar({ url: '' }, true).url, null);
 });
+
+test('tema por endereço: claro ou escuro vira data-theme na página; automático segue o aparelho', () => {
+  const { definirTema, temaDe } = require('../src/marca');
+  try {
+    definirTema('taxbraerp', 'escuro');
+    definirTema('blend', 'claro');
+    assert.match(pagina('index.html', 'taxbraerp'), /<html lang="pt-BR" data-marca="taxbraerp" data-theme="dark">/);
+    assert.match(pagina('inicio.html', 'blend'), /<html[^>]*data-theme="light"/);
+    definirTema('taxbraerp', 'qualquer');
+    assert.equal(temaDe('taxbraerp'), 'auto');
+    assert.doesNotMatch(pagina('index.html', 'taxbraerp'), /data-theme/);
+  } finally { definirTema('taxbraerp', null); definirTema('blend', null); }
+  const css = fs.readFileSync(path.join(PUBLICO, 'estilo.css'), 'utf8');
+  assert.match(css, /:root\[data-theme="dark"\] \{/);
+});
+
+test('sugerir logo: candidatos em ordem e nada de endereço interno', async () => {
+  const { candidatos, ipInterno, sugerirLogos } = require('../src/sugerir-logo');
+  const html = `<link rel="icon" href="/fav.png" sizes="32x32"><meta property="og:image" content="https://cdn.x.com/og.jpg">
+    <link rel="apple-touch-icon" href="/apple.png"><header><img class="site-logo" src="img/logo.svg" alt="Empresa"></header>`;
+  const urls = candidatos(html, 'https://empresa.com.br/sobre/').map((c) => c.url);
+  assert.deepEqual(urls.slice(0, 4), ['https://empresa.com.br/sobre/img/logo.svg', 'https://empresa.com.br/apple.png',
+    'https://empresa.com.br/fav.png', 'https://cdn.x.com/og.jpg']);
+  assert.ok(urls.includes('https://empresa.com.br/favicon.ico'));
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.0.1', '172.16.5.5', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) {
+    assert.ok(ipInterno(ip), ip);
+  }
+  assert.ok(!ipInterno('8.8.8.8'));
+  await assert.rejects(sugerirLogos('http://127.0.0.1:1/'), /Não foi possível abrir/);
+  await assert.rejects(sugerirLogos(''), /Informe o site/);
+});
+
+test('sugerir logo: lê o site, segue redirecionamento e devolve só imagens válidas', async () => {
+  const dns = require('node:dns').promises;
+  const { sugerirLogos } = require('../src/sugerir-logo');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
+  const site = {
+    'https://empresa.com.br/': { status: 301, location: 'https://www.empresa.com.br/' },
+    'https://www.empresa.com.br/': { tipo: 'text/html', corpo: '<img id="logo" src="/logo.svg"><link rel="icon" href="/i.png"><link rel="apple-touch-icon" href="/falso.png">' },
+    'https://www.empresa.com.br/logo.svg': { tipo: 'image/svg+xml', corpo: svg },
+    'https://www.empresa.com.br/i.png': { tipo: 'application/octet-stream', corpo: png },
+    'https://www.empresa.com.br/falso.png': { tipo: 'image/png', corpo: Buffer.from('<html>não é imagem</html>') },
+  };
+  const antes = { fetch: globalThis.fetch, lookup: dns.lookup };
+  dns.lookup = async (host) => [{ address: host === 'interno.empresa.com.br' ? '10.0.0.5' : '203.0.113.10', family: 4 }];
+  globalThis.fetch = async (url) => {
+    const r = site[url];
+    if (!r) return new Response('', { status: 404 });
+    if (r.location) return new Response('', { status: r.status, headers: { location: r.location } });
+    return new Response(r.corpo, { status: 200, headers: { 'content-type': r.tipo } });
+  };
+  try {
+    const r = await sugerirLogos('empresa.com.br');
+    assert.deepEqual(r.sugestoes.map((s) => [s.tipo, s.origem]), [
+      ['image/svg+xml', 'https://www.empresa.com.br/logo.svg'],
+      ['image/png', 'https://www.empresa.com.br/i.png'],
+    ]);
+    await assert.rejects(sugerirLogos('interno.empresa.com.br'), /Não foi possível abrir/);
+  } finally { globalThis.fetch = antes.fetch; dns.lookup = antes.lookup; }
+});
