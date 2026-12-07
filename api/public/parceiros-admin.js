@@ -82,7 +82,7 @@
   });
 
   $('#parceiro-cancelar').addEventListener('click', () => { limpar(); msg(''); });
-  $('#parceiros-atualizar').addEventListener('click', () => { carregar(); carregarMarcas(); });
+  $('#parceiros-atualizar').addEventListener('click', carregar);
 
   $('#lista-parceiros').addEventListener('click', async (ev) => {
     const editar = ev.target.closest('[data-editar]');
@@ -113,7 +113,7 @@
     }
   });
 
-  // ------------------------------------------------ Logo do site de cada endereço (Blend IT e taxbraERP)
+  // ------------------------------------------------ Aba Configuração: logo do site de cada endereço (Blend IT e taxbraERP)
   const ENDERECO = { blend: 'calculadorartc.blendit.com', taxbraerp: 'taxbraerp.com.br' };
   let marcas = [];
 
@@ -172,5 +172,5 @@
     } catch (e) { avisoMarca(f, e.message, 'erro'); b.disabled = false; }
   });
 
-  window.parceirosAdmin = { carregar: () => Promise.all([carregar(), carregarMarcas()]) };
+  window.parceirosAdmin = { carregar, carregarMarcas };
 })();

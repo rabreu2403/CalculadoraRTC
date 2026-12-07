@@ -21,6 +21,7 @@
     <button class="aba" data-aba="sistema">Sistema</button>
     <button class="aba so-admin oculto" data-aba="usuarios">Usuários</button>
     <button class="aba so-admin oculto" data-aba="parceiros">Parceiros</button>
+    <button class="aba so-admin oculto" data-aba="configuracao">Configuração</button>
     <button class="aba" data-aba="ajuda">Ajuda<span class="ajd-badge" data-ajd-badge hidden>0</span></button>
   </nav>
   <div id="saude" class="saude" title="Situação dos serviços"></div>
@@ -246,16 +247,6 @@
   <section id="aba-parceiros" class="painel oculto">
     <div class="cartao">
       <div class="titulo-linha">
-        <h2>Logo do site <small>um para cada endereço</small></h2>
-      </div>
-      <p class="ajuda">Cada endereço que chama a calculadora mostra a sua versão (também pelos atalhos de teste).
-        O logo enviado aqui aparece no topo e no login das páginas daquele endereço. A URL principal é o site aberto ao
-        clicar no logo dentro da calculadora.</p>
-      <div class="logos-site" id="logos-site"><p class="ajuda">Carregando...</p></div>
-    </div>
-
-    <div class="cartao">
-      <div class="titulo-linha">
         <h2>Empresas parceiras <small>painel do administrador</small></h2>
         <div class="acoes"><button type="button" class="sec" id="parceiros-atualizar">Atualizar</button></div>
       </div>
@@ -278,6 +269,19 @@
         <thead><tr><th>Logo</th><th>Nome</th><th>Site</th><th>Situação</th><th>Atualizado em</th><th></th></tr></thead>
         <tbody id="lista-parceiros"></tbody>
       </table></div>
+    </div>
+  </section>
+
+  <!-- ======================= CONFIGURAÇÃO (administrador; logo de cada endereço, ver parceiros-admin.js) ======================= -->
+  <section id="aba-configuracao" class="painel oculto">
+    <div class="cartao">
+      <div class="titulo-linha">
+        <h2>Logo do site <small>um para cada endereço</small></h2>
+      </div>
+      <p class="ajuda">Cada endereço que chama a calculadora mostra a sua versão (também pelos atalhos de teste).
+        O logo enviado aqui aparece no topo e no login das páginas daquele endereço. A URL principal é o site aberto ao
+        clicar no logo dentro da calculadora.</p>
+      <div class="logos-site" id="logos-site"><p class="ajuda">Carregando...</p></div>
     </div>
   </section>
 
