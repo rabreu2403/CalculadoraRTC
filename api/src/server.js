@@ -20,9 +20,13 @@ const massa = require('./massa');
 const { comparar } = require('./comparacao');
 const uso = require('./uso');
 const ajuda = require('./ajuda');
+const parceiros = require('./parceiros');
+const marca = require('./marca');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" e endereço acessado (X-Forwarded-*)
+app.use(marca.porEndereco); // Blend IT ou taxbraERP conforme o endereço acessado (ver src/marca.js)
 app.use('/api/ajuda', express.json({ limit: ajuda.LIMITE_JSON })); // mensagens com imagens coladas
 app.use(express.json({ limit: '8mb' })); // cabe o XML importado junto com a nota
 const corpoXml = express.text({ type: ['application/xml', 'text/xml', 'text/plain', 'application/octet-stream'], limit: '6mb' });
@@ -30,15 +34,16 @@ const corpoPdf = express.raw({ type: ['application/pdf', 'application/octet-stre
 const corpoZip = express.raw({ type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'], limit: massa.MAX_ZIP });
 
 // Cada pessoa se cadastra e confirma o email; só vê as próprias notas (ver src/auth.js).
-app.set('trust proxy', 1); // Replit/Caddy na frente: cookies "Secure" quando o acesso é por HTTPS
 app.use(divulgacao.rotas); // páginas públicas /inicio e /calculadora-rtc, robots.txt e sitemap.xml
 app.use('/api/auth', auth.rotas);
 app.use('/api', ajuda.rotasPublicas); // aberto: pedido de contato de especialista da página /inicio
+app.use('/api', parceiros.rotasPublicas); // aberto: logos das empresas parceiras ativas (carrossel do /inicio)
 app.use('/api', (req, res, next) => {
   if (req.path === '/saude') return next(); // aberta (não expõe dados)
   return auth.exigirLogin(req, res, next);
 });
 app.use('/api/conta', auth.rotasConta);
+app.use('/api/admin/parceiros', parceiros.rotasAdmin); // cadastro de empresas parceiras (só o administrador)
 app.use('/api/admin', auth.rotasAdmin);
 app.use('/api/ajuda', ajuda.rotas); // central de ajuda: chamados com o suporte
 
@@ -433,9 +438,14 @@ app.get('/api/atualizacoes', rota(async (req, res) => {
 // ---------------------------------------------------------------- Web
 
 const publico = path.join(__dirname, '..', 'public');
+// Sem sessão, a calculadora e as telas de nota vão direto (no servidor) para a abertura ou o login.
+app.get(['/', '/index.html'], auth.paginaComLogin('/inicio'));
+app.get(['/notas/:id/espelho', '/notas/:id/comparar'], auth.paginaComLogin('/entrar.html'));
+app.use(marca.paginas); // páginas .html com a marca do endereço acessado (Blend IT ou taxbraERP)
 app.use(express.static(publico, { index: 'index.html' }));
-app.get(['/notas/:id/espelho'], (req, res) => res.sendFile(path.join(publico, 'espelho.html')));
-app.get(['/notas/:id/comparar'], (req, res) => res.sendFile(path.join(publico, 'comparar.html')));
+const enviarPagina = (arquivo) => (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(marca.pagina(arquivo));
+app.get(['/notas/:id/espelho'], enviarPagina('espelho.html'));
+app.get(['/notas/:id/comparar'], enviarPagina('comparar.html'));
 
 // ---------------------------------------------------------------- Erros
 

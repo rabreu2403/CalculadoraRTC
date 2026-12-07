@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-marca="{{MARCA}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calculadora RTC: simule CBS e IBS da Reforma Tributária · Blend IT</title>
+  <title>Calculadora RTC: simule CBS e IBS da Reforma Tributária · <!--se:blend-->Blend IT<!--/se--><!--se:taxbraerp-->taxbraERP<!--/se--></title>
   <meta name="description" content="O que é a Reforma Tributária sobre o Consumo, alíquotas e bases de cálculo de CBS, IBS, Imposto Seletivo e IRPJ/CSLL retidos e como simular notas fiscais com a calculadora oficial da Receita Federal. Grátis, online, com perguntas frequentes.">
   <link rel="canonical" href="{{URL_BASE}}/calculadora-rtc">
   <meta name="robots" content="index, follow, max-snippet:-1">
@@ -13,11 +13,11 @@
   <meta property="og:title" content="Calculadora RTC: simule CBS e IBS com a calculadora oficial da Receita">
   <meta property="og:description" content="Reforma Tributária explicada, cálculo de CBS e IBS passo a passo e um simulador gratuito de NF-e e NFS-e.">
   <meta property="og:url" content="{{URL_BASE}}/calculadora-rtc">
-  <meta property="og:image" content="{{URL_BASE}}/og-imagem.jpg">
+  <meta property="og:image" content="{{URL_BASE}}/<!--se:blend-->og-imagem.jpg<!--/se--><!--se:taxbraerp-->og-imagem-taxbraerp.jpg<!--/se-->">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="/favicon.ico" sizes="any">
+  <!--se:blend--><link rel="icon" href="/favicon.ico" sizes="any"><!--/se--><!--se:taxbraerp--><link rel="icon" href="/marcas/taxbraerp-icone.png" type="image/png"><!--/se-->
   <link rel="stylesheet" href="/estilo.css">
   <link rel="stylesheet" href="/inicio.css">
   <link rel="stylesheet" href="/apresentacao.css">
@@ -29,9 +29,9 @@
      "url":"{{URL_BASE}}/calculadora-rtc","applicationCategory":"BusinessApplication","operatingSystem":"Web",
      "inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
      "description":"Simulador gratuito de NF-e e NFS-e que calcula CBS, IBS e Imposto Seletivo com a Calculadora de Tributos oficial da Receita Federal.",
-     "publisher":{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}},
+     "publisher":<!--se:blend-->{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}<!--/se--><!--se:taxbraerp-->{"@type":"Organization","name":"taxbraERP","url":"https://taxbraerp.com.br"}<!--/se-->},
     {"@type":"FAQPage","mainEntity":[
-      {"@type":"Question","name":"O que é a Calculadora RTC?","acceptedAnswer":{"@type":"Answer","text":"É um simulador online e gratuito, feito pela Blend IT, que calcula CBS, IBS e Imposto Seletivo de notas fiscais de produto (NF-e) e de serviço (NFS-e) usando a Calculadora de Tributos oficial da Receita Federal, publicada em código aberto."}},
+      {"@type":"Question","name":"O que é a Calculadora RTC?","acceptedAnswer":{"@type":"Answer","text":"É um simulador online e gratuito<!--se:blend-->, feito pela Blend IT,<!--/se--><!--se:taxbraerp--><!--/se--> que calcula CBS, IBS e Imposto Seletivo de notas fiscais de produto (NF-e) e de serviço (NFS-e) usando a Calculadora de Tributos oficial da Receita Federal, publicada em código aberto."}},
       {"@type":"Question","name":"O que são CBS e IBS?","acceptedAnswer":{"@type":"Answer","text":"São os dois tributos sobre o consumo criados pela Reforma Tributária (EC 132/2023 e LC 214/2025). A CBS é federal e substitui PIS e Cofins. O IBS é de estados e municípios e substitui ICMS e ISS. Os dois têm as mesmas regras e formam um IVA dual."}},
       {"@type":"Question","name":"Como se calcula o IBS e a CBS de uma nota fiscal?","acceptedAnswer":{"@type":"Answer","text":"Aplica-se a alíquota sobre a base de cálculo, que é o valor da operação sem os próprios CBS e IBS (cálculo por fora). Com a CBS de referência de 11,30%, numa venda de R$ 1.000,00 a CBS é R$ 113,00 e a nota fica em R$ 1.113,00; o comprador toma R$ 113,00 de crédito. Em 2027 e 2028 os 11,30% são destacados como CBS de 11,20% e IBS de 0,10%. Reduções e regimes específicos dependem do CST e da classificação tributária (cClassTrib) de cada item."}},
       {"@type":"Question","name":"Quando a Reforma Tributária começa a valer?","acceptedAnswer":{"@type":"Answer","text":"Em 2026 há só a fase de teste: CBS de 0,9% e IBS de 0,1% são informados nos campos do XML, sem cobrança do tributo. Em 1º de janeiro de 2027 a CBS passa a ser cobrada (11,20% em 2027 e 2028) e PIS e Cofins acabam. De 2029 a 2032 o ICMS e o ISS caem aos poucos enquanto o IBS sobe. Em 2033 o novo sistema vale por completo."}},
@@ -46,7 +46,7 @@
       {"@type":"Question","name":"O simulador gera DANFE e DANFSe?","acceptedAnswer":{"@type":"Answer","text":"Sim. Para notas de serviço gera o DANFSe com o gerador oficial da Receita. Para notas de produto gera o DANFE com a biblioteca NFePHP sped-da, porque a Receita não publica gerador oficial de DANFE. Nenhum documento gerado tem validade fiscal."}},
       {"@type":"Question","name":"Funciona para empresas do Simples Nacional?","acceptedAnswer":{"@type":"Answer","text":"Sim. O simulador também roda a calculadora oficial do Simples Nacional da Receita Federal."}},
       {"@type":"Question","name":"Meus dados ficam seguros?","acceptedAnswer":{"@type":"Answer","text":"Cada usuário só vê as próprias notas. Você pode apagar seus dados quando quiser: na hora, ao sair ou todo dia às 23h59."}},
-      {"@type":"Question","name":"Como falo com um especialista em SAP sobre a Reforma Tributária?","acceptedAnswer":{"@type":"Answer","text":"Use o botão Falar com um especialista e deixe nome, telefone e email corporativo. Um especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato."}}
+      {"@type":"Question","name":"Como falo com um especialista em SAP sobre a Reforma Tributária?","acceptedAnswer":{"@type":"Answer","text":"Use o botão Falar com um especialista e deixe nome, telefone e email corporativo. <!--se:blend-->Um especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato."<!--/se--><!--se:taxbraerp-->Um especialista no motor de cálculo do SAP e do Oracle, no recebimento e na emissão de notas, entra em contato."<!--/se-->}}
     ]}
   ]}
   </script>
@@ -54,7 +54,7 @@
 <body class="inicio">
 
 <header class="ini-topo">
-  <a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <!--se:blend--><a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="/inicio" title="taxbraERP"><img src="/marcas/taxbraerp.png" alt="taxbraERP · Reforma Tributária de Consumo" width="173" height="42"></a><!--/se-->
   <nav class="ini-nav">
     <a href="#reforma">Reforma Tributária</a>
     <a href="#bases">Bases de cálculo</a>
@@ -83,7 +83,7 @@
 
   <section class="apr-resumo" aria-labelledby="resumo-titulo">
     <h2 id="resumo-titulo">Resposta rápida</h2>
-    <p>A <strong>Calculadora RTC</strong> é um simulador online e gratuito, feito pela Blend IT, que calcula
+    <p>A <strong>Calculadora RTC</strong> é um simulador online e gratuito<!--se:blend-->, feito pela Blend IT,<!--/se--><!--se:taxbraerp--><!--/se--> que calcula
       <strong>CBS, IBS e Imposto Seletivo</strong> de NF-e e NFS-e com a <strong>Calculadora de Tributos oficial da Receita
       Federal</strong>. Ela mostra a memória de cálculo de cada item, gera XML, DANFE e DANFSe de simulação e compara as notas
       emitidas pelo seu SAP ou outro ERP com o cálculo oficial.</p>
@@ -268,7 +268,7 @@
       <article class="cartao">
         <div class="icone" aria-hidden="true">💬</div>
         <h3>Falar com um especialista</h3>
-        <p>Dúvida sobre um caso real? Especialistas Blend IT no motor de cálculo do SAP ajudam a entender a diferença entre o que o
+        <p>Dúvida sobre um caso real? <!--se:blend-->Especialistas Blend IT no motor de cálculo do SAP<!--/se--><!--se:taxbraerp-->Especialistas no motor de cálculo do SAP e do Oracle<!--/se--> ajudam a entender a diferença entre o que o
           SAP calcula e o que a calculadora oficial espera.</p>
       </article>
     </div>
@@ -286,12 +286,17 @@
 
   <section id="especialistas" class="ini-secao ini-especialistas">
     <div>
-      <h2>Especialistas Blend IT no motor de cálculo do SAP</h2>
+      <!--se:blend--><h2>Especialistas Blend IT no motor de cálculo do SAP</h2>
       <p>Nosso time trabalha com a tributação no SAP no dia a dia. Traga o seu caso e a gente ajuda a ajustar o ERP para a Reforma.</p>
       <ul class="ini-lista">
         <li><strong>Recebimento de notas (MM):</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
         <li><strong>Emissão de notas (SD e MM):</strong> faturamento de vendas e serviços, CST, cClassTrib e grupos IBSCBS no XML.</li>
-      </ul>
+      </ul><!--/se--><!--se:taxbraerp--><h2>Especialistas no motor de cálculo do SAP e Oracle</h2>
+      <p>Nossos parceiros trabalham com a tributação no ERP SAP e Oracle no dia a dia. Traga o seu caso e a gente ajuda a ajustar o ERP para a Reforma.</p>
+      <ul class="ini-lista">
+        <li><strong>Recebimento de notas:</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
+        <li><strong>Emissão de notas:</strong> faturamento de vendas e serviços, notas de saída do MM, CST, cClassTrib e grupos IBSCBS no XML.</li>
+      </ul><!--/se-->
       <a class="botao grande" href="/inicio#especialistas">Falar com um especialista</a>
     </div>
   </section>
@@ -301,7 +306,7 @@
     <div class="apr-faq">
       <details open>
         <summary>O que é a Calculadora RTC?</summary>
-        <div class="resp"><p>É um simulador online e gratuito, feito pela Blend IT, que calcula CBS, IBS e Imposto Seletivo de notas
+        <div class="resp"><p>É um simulador online e gratuito<!--se:blend-->, feito pela Blend IT,<!--/se--><!--se:taxbraerp--><!--/se--> que calcula CBS, IBS e Imposto Seletivo de notas
           fiscais de produto (NF-e) e de serviço (NFS-e) usando a Calculadora de Tributos oficial da Receita Federal, publicada em código aberto.</p></div>
       </details>
       <details>
@@ -376,7 +381,7 @@
       <details>
         <summary>Como falo com um especialista em SAP sobre a Reforma Tributária?</summary>
         <div class="resp"><p>Use o botão <strong>Falar com um especialista</strong> e deixe nome, telefone e email corporativo. Um
-          especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato.</p></div>
+          <!--se:blend-->especialista Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão de notas (SD e MM), entra em contato.<!--/se--><!--se:taxbraerp-->especialista no motor de cálculo do SAP e do Oracle, no recebimento e na emissão de notas, entra em contato.<!--/se--></p></div>
       </details>
     </div>
   </section>
@@ -389,12 +394,13 @@
 </main>
 
 <footer class="ini-rodape">
-  <p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
+  <!--se:blend--><p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
+<!--/se--><!--se:taxbraerp--><!--/se-->
   <p class="apr-atualizado">Página atualizada em <time datetime="2026-12-01">1º de dezembro de 2026</time>.</p>
-  <p>Simulador independente desenvolvido pela Blend IT. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
+  <p>Simulador independente<!--se:blend--> desenvolvido pela Blend IT<!--/se--><!--se:taxbraerp--><!--/se-->. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
     pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
-  <p>SAP e o selo SAP Silver Partner são marcas registradas da SAP SE na Alemanha e em outros países.</p>
-  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/inicio">Simulador</a> · <a href="/entrar.html">Entrar</a> · <a href="/termo-de-uso.html">Termo de uso</a></p>
+  <!--se:blend--><p>SAP e o selo SAP Silver Partner são marcas registradas da SAP SE na Alemanha e em outros países.</p><!--/se--><!--se:taxbraerp--><p>SAP e Oracle são marcas registradas de seus respectivos titulares. O simulador não é afiliado à SAP nem à Oracle.</p><!--/se-->
+  <p><!--se:blend--><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a><!--/se--><!--se:taxbraerp--><a href="https://taxbraerp.com.br" target="_blank" rel="noopener">taxbraerp.com.br</a><!--/se--> · <a href="/inicio">Simulador</a> · <a href="/entrar.html">Entrar</a> · <a href="/termo-de-uso.html">Termo de uso</a></p>
 </footer>
 
 </body>

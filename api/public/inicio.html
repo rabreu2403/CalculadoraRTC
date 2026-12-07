@@ -1,47 +1,48 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-marca="{{MARCA}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simulador de Nota Fiscal CBS/IBS grátis · Blend IT</title>
-  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP (MM e SD).">
+  <!--se:blend--><title>Simulador de Nota Fiscal CBS/IBS grátis · Blend IT</title>
+  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP (MM e SD)."><!--/se--><!--se:taxbraerp--><title>Simulador de Nota Fiscal CBS/IBS grátis · taxbraERP</title>
+  <meta name="description" content="Simule notas fiscais com a Calculadora de Tributos oficial da Receita Federal (CBS, IBS e IS). Acesso gratuito, teste online, confira as notas do seu ERP e tire dúvidas com especialistas no motor de cálculo do SAP e do Oracle."><!--/se-->
   <link rel="canonical" href="{{URL_BASE}}/inicio">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#0b5cad">
 
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
-  <meta property="og:site_name" content="Simulador de Nota Fiscal · Blend IT">
+  <!--se:blend--><meta property="og:site_name" content="Simulador de Nota Fiscal · Blend IT"><!--/se--><!--se:taxbraerp--><meta property="og:site_name" content="Simulador de Nota Fiscal · taxbraERP"><!--/se-->
   <meta property="og:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
-  <meta property="og:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão (SD e MM).">
+  <!--se:blend--><meta property="og:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP, no recebimento (MM) e na emissão (SD e MM)."><!--/se--><!--se:taxbraerp--><meta property="og:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas no motor de cálculo do SAP e do Oracle, no recebimento e na emissão de notas."><!--/se-->
   <meta property="og:url" content="{{URL_BASE}}/inicio">
-  <meta property="og:image" content="{{URL_BASE}}/og-imagem.jpg">
+  <meta property="og:image" content="{{URL_BASE}}/<!--se:blend-->og-imagem.jpg<!--/se--><!--se:taxbraerp-->og-imagem-taxbraerp.jpg<!--/se-->">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Simulador de Nota Fiscal CBS/IBS, acesso gratuito">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Simule CBS e IBS de graça com a calculadora oficial da Receita">
-  <meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP.">
-  <meta name="twitter:image" content="{{URL_BASE}}/og-imagem.jpg">
+  <!--se:blend--><meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas Blend IT no motor de cálculo do SAP."><!--/se--><!--se:taxbraerp--><meta name="twitter:description" content="Teste online, confira as notas do seu ERP e tire dúvidas com especialistas no motor de cálculo do SAP e do Oracle."><!--/se-->
+  <meta name="twitter:image" content="{{URL_BASE}}/<!--se:blend-->og-imagem.jpg<!--/se--><!--se:taxbraerp-->og-imagem-taxbraerp.jpg<!--/se-->">
 
-  <link rel="icon" href="/favicon.ico" sizes="any">
+  <!--se:blend--><link rel="icon" href="/favicon.ico" sizes="any"><!--/se--><!--se:taxbraerp--><link rel="icon" href="/marcas/taxbraerp-icone.png" type="image/png"><!--/se-->
   <link rel="stylesheet" href="/estilo.css">
   <link rel="stylesheet" href="/inicio.css">
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"WebApplication","name":"Simulador de Nota Fiscal CBS/IBS",
    "url":"{{URL_BASE}}/inicio","applicationCategory":"BusinessApplication","operatingSystem":"Web",
    "inLanguage":"pt-BR","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
-   "publisher":{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}}
+   "publisher":<!--se:blend-->{"@type":"Organization","name":"Blend IT","url":"https://blendit.com"}<!--/se--><!--se:taxbraerp-->{"@type":"Organization","name":"taxbraERP","url":"https://taxbraerp.com.br"}<!--/se-->}
   </script>
 </head>
 <body class="inicio">
 
 <header class="ini-topo">
-  <a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <!--se:blend--><a class="logo-fundo" href="/inicio" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="/inicio" title="taxbraERP"><img src="/marcas/taxbraerp.png" alt="taxbraERP · Reforma Tributária de Consumo" width="173" height="42"></a><!--/se-->
   <nav class="ini-nav">
     <a href="#como">Como funciona</a>
     <a href="/calculadora-rtc">Reforma Tributária</a>
-    <a href="#especialistas">Especialistas SAP</a>
+    <a href="#especialistas"><!--se:blend-->Especialistas SAP<!--/se--><!--se:taxbraerp-->Especialistas SAP e Oracle<!--/se--></a>
     <a href="#compartilhar">Compartilhar</a>
     <a class="botao sec" data-entrar="entrar" href="/entrar.html">Entrar</a>
   </nav>
@@ -65,9 +66,9 @@
   </section>
 
   <section class="ini-marcas" aria-label="Tecnologias">
-    <figure><span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" height="34"></span><figcaption>Desenvolvido por</figcaption></figure>
-    <figure><span class="logo-fundo"><img src="/marcas/receita-federal.svg" alt="Receita Federal" height="34"></span><figcaption>Usa a calculadora oficial da</figcaption></figure>
-    <figure><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><figcaption>Especialistas em SAP</figcaption></figure>
+    <!--se:blend--><figure><span class="logo-fundo"><img src="/logo-blendit.png" alt="Blend IT" height="34"></span><figcaption>Desenvolvido por</figcaption></figure>
+    <!--/se--><figure><span class="logo-fundo"><img src="/marcas/receita-federal.svg" alt="Receita Federal" height="34"></span><figcaption>Usa a calculadora oficial da</figcaption></figure>
+    <!--se:blend--><figure><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><figcaption>Especialistas em SAP</figcaption></figure><!--/se--><!--se:taxbraerp--><figure><span class="ini-marcas-par"><span class="logo-fundo"><img src="/marcas/sap.svg" alt="SAP" height="34"></span><span class="logo-fundo"><img src="/marcas/oracle.svg" alt="Oracle ERP" height="34"></span></span><figcaption>Especialistas em SAP e Oracle</figcaption></figure><!--/se-->
   </section>
 
   <section class="ini-noticia">
@@ -103,13 +104,19 @@
 
   <section id="especialistas" class="ini-secao ini-especialistas">
     <div>
-      <h2>Tire dúvidas com especialistas Blend IT no motor de cálculo do SAP</h2>
+      <!--se:blend--><h2>Tire dúvidas com especialistas Blend IT no motor de cálculo do SAP</h2>
       <p>Nosso time trabalha com a tributação no ERP SAP no dia a dia. Traga o seu caso e a gente ajuda a entender
         a diferença entre o que o SAP calcula e o que a calculadora oficial espera.</p>
       <ul class="ini-lista">
         <li><strong>Recebimento de notas (MM):</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
         <li><strong>Emissão de notas (SD e MM):</strong> faturamento de vendas e serviços, notas de saída do MM, CST, cClassTrib e grupos IBSCBS no XML.</li>
-      </ul>
+      </ul><!--/se--><!--se:taxbraerp--><h2>Tire dúvidas com especialistas no motor de cálculo do SAP e Oracle</h2>
+      <p>Nossos parceiros trabalham com a tributação no ERP SAP e Oracle no dia a dia. Traga o seu caso e a gente ajuda a entender
+        a diferença entre o que o SAP calcula e o que a calculadora oficial espera.</p>
+      <ul class="ini-lista">
+        <li><strong>Recebimento de notas:</strong> entrada de NF-e e NFS-e de fornecedores, crédito de CBS/IBS e validação dos valores destacados.</li>
+        <li><strong>Emissão de notas:</strong> faturamento de vendas e serviços, notas de saída do MM, CST, cClassTrib e grupos IBSCBS no XML.</li>
+      </ul><!--/se-->
       <a class="botao grande" data-especialista href="{{LINK_ESPECIALISTA}}" target="_blank" rel="noopener">Falar com um especialista</a>
     </div>
   </section>
@@ -126,6 +133,14 @@
     </div>
     <p id="copiado" class="mensagem ok" role="status"></p>
   </section>
+  <!--se:taxbraerp-->
+  <section class="ini-secao ini-parceiros" id="parceiros" aria-labelledby="parceiros-titulo" hidden>
+    <h2 id="parceiros-titulo">Empresas parceiras</h2>
+    <div class="ini-carrossel" tabindex="0" aria-label="Logos das empresas parceiras">
+      <ul class="ini-carrossel-faixa" id="parceiros-faixa"></ul>
+    </div>
+  </section>
+  <!--/se-->
 </main>
 
 <dialog class="ini-contato" id="contato" aria-labelledby="contato-titulo">
@@ -135,7 +150,7 @@
       <button type="button" class="botao sec ini-contato-fechar" data-fechar aria-label="Fechar">✕</button>
     </div>
     <div id="contato-campos">
-      <p class="ini-contato-intro">Deixe seus dados e um especialista Blend IT em SAP entra em contato.</p>
+      <p class="ini-contato-intro">Deixe seus dados e um <!--se:blend-->especialista Blend IT em SAP<!--/se--><!--se:taxbraerp-->especialista em SAP e Oracle<!--/se--> entra em contato.</p>
       <label>Nome <input name="nome" autocomplete="name" maxlength="120" required></label>
       <label>Telefone (com DDD) <input name="telefone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="(11) 98765-4321" required></label>
       <label>Email corporativo <input name="email" type="email" autocomplete="email" maxlength="200" placeholder="voce@suaempresa.com.br" required></label>
@@ -162,13 +177,17 @@
 </dialog>
 
 <footer class="ini-rodape">
-  <p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
+  <!--se:blend--><p class="ini-selo"><img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59"><span>A Blend IT é SAP Silver Partner.</span></p>
   <p>Simulador independente desenvolvido pela Blend IT. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
     pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
   <p>SAP e o selo SAP Silver Partner são marcas registradas da SAP SE na Alemanha e em outros países. A Blend IT é
     parceira SAP (Silver Partner) e não é afiliada à Receita Federal; o nome da Receita aparece apenas para identificar
     as calculadoras oficiais usadas.</p>
-  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <a href="/calculadora-rtc">Reforma Tributária e perguntas frequentes</a> · <a href="/entrar.html">Entrar</a> · <a href="/termo-de-uso.html">Termo de uso</a></p>
+  <p><a href="https://blendit.com" target="_blank" rel="noopener">blendit.com</a> · <!--/se--><!--se:taxbraerp--><p>Simulador independente. Usa a Calculadora de Tributos e o gerador de DANFSe publicados
+    pela Receita Federal em código aberto. Não é um serviço da Receita Federal e não substitui a emissão oficial de documentos fiscais.</p>
+  <p>SAP e Oracle são marcas registradas de seus respectivos titulares. O simulador não é afiliado à SAP, à Oracle nem à
+    Receita Federal; esses nomes aparecem apenas para identificar os ERPs atendidos e as calculadoras oficiais usadas.</p>
+  <p><a href="https://taxbraerp.com.br" target="_blank" rel="noopener">taxbraerp.com.br</a> · <!--/se--><a href="/calculadora-rtc">Reforma Tributária e perguntas frequentes</a> · <a href="/entrar.html">Entrar</a> · <a href="/termo-de-uso.html">Termo de uso</a></p>
 </footer>
 
 <script>
@@ -208,7 +227,7 @@
 
   // "Falar com um especialista": abre o formulário de contato (nome, telefone, email corporativo e,
   // se quiser, o contexto da dúvida). O pedido só vira chamado quando a pessoa confirma o email.
-  // Sem JavaScript, o botão segue para o link de contato (WhatsApp/email do Secret ou blendit.com).
+  // Sem JavaScript, o botão segue para o link de contato (WhatsApp/email do Secret ou o site da marca).
   const dlg = document.getElementById('contato');
   const form = document.getElementById('contato-form');
   const erro = document.getElementById('contato-erro');
@@ -260,6 +279,32 @@
     }
   });
   if (location.hash === '#falar-com-especialista') abrirContato(new Event('click'));
+
+  // Carrossel com os logos das empresas parceiras ativas (cadastro do administrador), quando a página tem a faixa.
+  const faixa = document.getElementById('parceiros-faixa');
+  if (faixa) {
+    fetch('/api/parceiros').then((r) => (r.ok ? r.json() : [])).then((lista) => {
+      if (!lista.length) return;
+      const item = (p, copia) => {
+        const li = document.createElement('li');
+        if (copia) li.setAttribute('aria-hidden', 'true');
+        const img = document.createElement('img');
+        img.src = p.logoUrl; img.alt = copia ? '' : p.nome; img.title = p.nome;
+        li.appendChild(img);
+        return li;
+      };
+      lista.forEach((p) => faixa.appendChild(item(p, false)));
+      // A faixa anda sozinha quando não cabe na tela: a cópia dos logos fecha o giro sem salto.
+      const secao = document.getElementById('parceiros');
+      secao.hidden = false;
+      const caixa = faixa.parentElement;
+      if (faixa.scrollWidth > caixa.clientWidth) {
+        lista.forEach((p) => faixa.appendChild(item(p, true)));
+        faixa.style.setProperty('--duracao', `${Math.max(20, lista.length * 4)}s`);
+        caixa.classList.add('anda');
+      }
+    }).catch(() => {});
+  }
 
   // Já logado? Mostra atalho para o simulador no lugar de "Entrar".
   fetch('/api/auth/eu').then((r) => {

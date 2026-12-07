@@ -221,7 +221,8 @@ código de 6 dígitos. Depois entra com **email e senha**; a sessão dura 30 dia
   tokens em `Authorization: Bearer` ou `X-API-Key` não são aceitos.
 * Envio dos emails: por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, por exemplo o Gmail
   com senha de app) ou pelo Resend (`RESEND_API_KEY`). Se os dois estiverem preenchidos, vale o SMTP.
-  `EMAIL_REMETENTE` é o "De:". Sem nenhum provedor, fora de produção o código e o link aparecem no
+  O "De:" segue o domínio acessado: `EMAIL_REMETENTE` na versão Blend IT e `EMAIL_REMETENTE_TAXBRAERP` na
+  taxbraERP (padrão `taxbraERP <nao-responda@taxbraerp.com.br>`). Sem nenhum provedor, fora de produção o código e o link aparecem no
   console (útil para testar na própria máquina).
 * Notas gravadas antes do cadastro por usuário não têm dono e não aparecem.
 * **Usuário de teste** (para demonstrações): com o Secret `USUARIO_TESTE_ATIVO=true`, a conta
@@ -319,6 +320,42 @@ metatags de prévia de link (Open Graph) com a imagem `api/public/og-imagem.jpg`
 Os logos da SAP e da Receita Federal em `api/public/marcas/` são marcadores provisórios: troque pelos arquivos
 oficiais (mesmo nome) respeitando as regras de uso de cada marca.
 
+## Duas versões de exibição pelo endereço: Blend IT e taxbraERP
+
+Um deploy e um banco só atendem os dois domínios. A versão sai do **endereço acessado**:
+
+* endereço com `taxbra` no nome (ex.: `taxbraerp.com.br`, `www.taxbraerp.com.br`): versão **taxbraERP**: logo taxbraERP
+  no topo, no login e nas telas internas, sem menção à Blend IT; "Especialistas em SAP e Oracle" com os logos SAP e
+  Oracle; rodapé sem a parceria SAP; texto dos especialistas em SAP e Oracle; carrossel das empresas parceiras ativas no
+  fim da página inicial; termo de uso próprio; emails assinados por taxbraERP;
+* endereço com `blendit` no nome (ex.: `calculadorartc.blendit.com`): versão **Blend IT**, como sempre foi;
+* qualquer outro endereço (ex.: o `*.replit.app`): o Secret opcional `URL_OWNER` decide (`taxbraERP` ou `Blend`; sem ele, Blend IT).
+
+**Atalho por caminho:** `/blendit` em qualquer domínio (ex.: `taxbraerp.com.br/blendit`) abre a versão Blend IT
+como se a pessoa tivesse entrado por `calculadorartc.blendit.com`; `/taxbraerp` faz o mesmo com a taxbraERP. A escolha fica
+gravada no navegador (cookie `marca`, 1 ano) e vale em todas as telas, no termo aceito e nos emails, até usar o outro
+atalho. Os links dos emails pedidos assim passam pelo atalho (ex.: `taxbraerp.com.br/blendit/nova-senha.html?...`).
+
+Secrets opcionais: `DOMINIOS_TAXBRAERP` e `DOMINIOS_BLEND` (domínios separados por vírgula) para endereços sem a marca
+no nome; `URL_PUBLICA` com um endereço de cada marca (ex.: `https://calculadorartc.blendit.com,https://taxbraerp.com.br`)
+fixa o endereço usado nos links dos emails, no canonical e no sitemap de cada versão. Sem ele, vale o endereço acessado.
+Os avisos da central de ajuda para o usuário saem com a marca do termo que ele assinou no cadastro.
+O login é separado por domínio (o cookie de sessão é de cada endereço); a conta é a mesma.
+
+Os dados (contas, notas, chamados, parceiros) são os mesmos nas duas versões. Nas páginas, o trecho entre
+`<!--se:taxbraerp-->` e `<!--/se-->` só aparece na versão taxbraERP, e o entre `<!--se:blend-->` e `<!--/se-->`, só na
+Blend (ver `api/src/marca.js`).
+
+**Termo de uso:** cada versão tem o seu, e o cadastro grava o termo do domínio usado. Na taxbraERP, `/termo-de-uso.html` entrega `api/public/termo-de-uso-taxbraerp.html`
+(cita a taxbraERP e os parceiros, versão `taxbraERP 1.0`); na Blend, esse arquivo não abre. A versão aceita fica gravada
+na conta, e o painel de usuários mostra qual termo cada pessoa assinou: `blendit` ou `taxbraerp` (também no CSV e no
+filtro). Os trechos entre colchetes `[ ]` do termo taxbraERP (razão social, CNPJ, endereço, DPO, contato, foro) precisam
+ser preenchidos antes de publicar; ao mudar o texto, aumente a versão no arquivo e em `TERMO_VERSOES` (`api/src/auth.js`).
+O logo Oracle em `api/public/marcas/oracle.svg` é um marcador em texto: troque pelo arquivo oficial (mesmo nome).
+
+**Empresas parceiras:** o administrador cadastra nome, logo (PNG, JPG, WEBP, GIF ou SVG, até 1 MB) e ativo/inativo
+na aba **Parceiros**, nas duas versões. Não há exclusão: para tirar uma do ar, deixe-a inativa.
+
 ## Atualizações não apagam dados (backup e restauração)
 
 Atualizar a aplicação nunca apaga contas, notas, chamados, anexos nem o aceite do termo de uso:
@@ -355,9 +392,11 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
      `SMTP_PORT=465`, `SMTP_USER=seu-email@gmail.com`, `SMTP_PASS=` (a senha de app de 16 letras; os
      espaços podem ficar) e `EMAIL_REMETENTE=Blend IT <seu-email@gmail.com>`. Limite do Gmail: cerca de
      500 emails por dia.
-   * **Resend, com domínio próprio verificado:** `RESEND_API_KEY` (chave do [Resend](https://resend.com))
-     e `EMAIL_REMETENTE` (ex.: `Blend IT <nao-responda@blendit-usa.com>`).
-   * Crie também `APP_URL` com o endereço público do app (é o início do link de nova senha).
+   * **Resend, com domínio próprio verificado** (o recomendado; os dois domínios no mesmo Resend):
+     `RESEND_API_KEY` (chave do [Resend](https://resend.com)), `EMAIL_REMETENTE` (ex.: `Blend IT <nao-responda@blendit.com>`)
+     e `EMAIL_REMETENTE_TAXBRAERP` (ex.: `taxbraERP <nao-responda@taxbraerp.com.br>`). Apague os Secrets `SMTP_*`:
+     se existirem, o SMTP tem prioridade.
+   * Os links dos emails usam o endereço acessado (ou `URL_PUBLICA`, ver "Duas versões de exibição").
 4. Clique em **Run** para testar. A primeira vez demora (compila as calculadoras).
    Depois, no **Shell**, rode `bash replit/testar.sh` para simular as notas de exemplo e gerar um DANFSe.
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).

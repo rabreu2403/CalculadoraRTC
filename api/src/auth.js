@@ -16,7 +16,13 @@ const { empresaDoEmail, compararUsuarios } = require('./empresa');
 
 // Termo de uso aceito no cadastro. O texto está em public/termo-de-uso.html (meta "termo-versao");
 // ao mudar o texto, aumente a versão lá e aqui. O cadastro só passa com a versão atual.
+// A versão taxbraERP (Secret URL_OWNER) tem termo próprio, public/termo-de-uso-taxbraerp.html, com versão própria:
+// a versão gravada no aceite diz qual termo a pessoa assinou ("blendit" ou "taxbraerp", no painel de usuários).
 const TERMO_VERSAO = '2.0';
+const TERMO_VERSOES = { blend: TERMO_VERSAO, taxbraerp: 'taxbraERP 1.0' };
+const termoVersao = () => TERMO_VERSOES[require('./marca').idMarca()];
+/** Qual termo a versão gravada no aceite representa. */
+const termoDaVersao = (versao) => (/^taxbra/i.test(String(versao || '')) ? 'taxbraerp' : 'blendit');
 
 const COOKIE = 'sessao';
 const VALIDADE_SESSAO_DIAS = 30;
@@ -46,7 +52,7 @@ function validarCadastro(corpo) {
   if (erroSenha) erros.push(erroSenha);
   else if (corpo?.senha2 !== undefined && senha !== corpo.senha2) erros.push('As senhas não conferem.');
   if (corpo?.aceiteTermo !== true) erros.push('Para criar a conta, leia e aceite o termo de uso.');
-  else if (corpo?.termoVersao !== TERMO_VERSAO) {
+  else if (corpo?.termoVersao !== termoVersao()) {
     erros.push('O termo de uso foi atualizado. Recarregue a página e leia a nova versão antes de aceitar.');
   }
   if (erros.length) throw new ErroAcesso(400, erros.join(' '), { erros });
@@ -205,12 +211,12 @@ rotas.post('/cadastro', rota(async (req, res) => {
       `INSERT INTO usuario (id, nome, email, telefone, senha_hash, termo_aceito_em, termo_versao, termo_ip)
        VALUES ($1,$2,$3,$4,$5, now(), $6, $7)
        ON CONFLICT (lower(email)) DO NOTHING RETURNING *`,
-      [crypto.randomUUID(), dados.nome, dados.email, dados.telefone, hash, TERMO_VERSAO, req.ip || null]);
+      [crypto.randomUUID(), dados.nome, dados.email, dados.telefone, hash, termoVersao(), req.ip || null]);
     u = rows[0] || await buscarPorEmail(dados.email);
   } else {
     const { rows } = await pool.query(
       `UPDATE usuario SET nome=$2, telefone=$3, senha_hash=$4, termo_aceito_em=now(), termo_versao=$5, termo_ip=$6
-        WHERE id=$1 RETURNING *`, [u.id, dados.nome, dados.telefone, hash, TERMO_VERSAO, req.ip || null]);
+        WHERE id=$1 RETURNING *`, [u.id, dados.nome, dados.telefone, hash, termoVersao(), req.ip || null]);
     u = rows[0];
   }
   const envio = await gerarEEnviarCodigo(u);
@@ -292,12 +298,8 @@ rotas.post('/login', rota(entrarComSenha));
 rotas.post('/entrar-senha', rota(entrarComSenha)); // nome antigo, mantido para quem já usa
 
 /** Endereço público do app para montar o link do email. */
-function enderecoApp(req) {
-  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
-  const replit = String(process.env.REPLIT_DOMAINS || '').split(',')[0].trim();
-  if (replit) return `https://${replit}`;
-  return `${req.protocol}://${req.get('host')}`;
-}
+// O link segue o domínio pelo qual a pessoa pediu (Blend IT ou taxbraERP), ver enderecoPublico em src/marca.js.
+const enderecoApp = (req) => require('./marca').enderecoPublico(req);
 
 /** "Esqueci minha senha": a resposta é sempre a mesma, exista ou não a conta. */
 rotas.post('/esqueci', rota(async (req, res) => {
@@ -425,6 +427,20 @@ function exigirLogin(req, res, next) {
     .catch(next);
 }
 
+/**
+ * Páginas do app (tela da calculadora, espelho, comparação): sem sessão, já manda para a página de abertura
+ * no servidor, em vez de mostrar a calculadora e só depois a tela trocar (o "pisca" de meio segundo).
+ */
+const paginaComLogin = (destino) => (req, res, next) => {
+  autenticar(lerToken(req))
+    .then((u) => {
+      if (u) return next();
+      res.set('Cache-Control', 'no-store');
+      return res.redirect(302, `${destino}?volta=${encodeURIComponent(req.originalUrl)}`);
+    })
+    .catch(() => next()); // banco fora do ar: a página abre e a própria tela avisa
+};
+
 // ---------------------------------------------------------------- Regras para apagar os dados
 
 const rotasConta = express.Router();
@@ -487,7 +503,7 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
     // A última atividade é a mais recente entre o login, o uso da tela e a última nota alterada.
     ultimaAtividade: [u.ultima_atividade, u.ultimo_acesso, u.ultima_nota].filter(Boolean)
       .map((d) => new Date(d)).sort((a, b) => b - a)[0] || null,
-    termo: u.termo_aceito_em ? { aceitoEm: u.termo_aceito_em, versao: u.termo_versao, ip: u.termo_ip } : null,
+    termo: u.termo_aceito_em ? { aceitoEm: u.termo_aceito_em, versao: u.termo_versao, ip: u.termo_ip, termo: termoDaVersao(u.termo_versao) } : null,
     uso: {
       notasAtuais: u.notas,
       notasCriadas: u.uso_notas_criadas,
@@ -500,4 +516,4 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
   })).sort(compararUsuarios));
 }));
 
-module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, emailsAdmin, ehAdmin };
+module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, paginaComLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, TERMO_VERSOES, termoVersao, termoDaVersao, emailsAdmin, ehAdmin };

@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-marca="{{MARCA}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulador de Nota Fiscal</title>
   <link rel="stylesheet" href="/estilo.css">
   <link rel="stylesheet" href="/ajuda.css">
-  <link rel="icon" href="/favicon.ico" sizes="any">
+  <!--se:blend--><link rel="icon" href="/favicon.ico" sizes="any"><!--/se--><!--se:taxbraerp--><link rel="icon" href="/marcas/taxbraerp-icone.png" type="image/png"><!--/se-->
 </head>
 <body>
 <header class="topo">
-  <a class="logo-fundo" href="https://blendit.com" target="_blank" rel="noopener" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a>
+  <!--se:blend--><a class="logo-fundo" href="https://blendit.com" target="_blank" rel="noopener" title="Blend IT"><img src="/logo-blendit.png" alt="Blend IT" width="120" height="28"></a><!--/se--><!--se:taxbraerp--><a class="logo-fundo logo-taxbra" href="https://taxbraerp.com.br" target="_blank" rel="noopener" title="taxbraERP"><img src="/marcas/taxbraerp.png" alt="taxbraERP" width="148" height="36"></a><!--/se-->
   <div class="marca">
     <strong>Simulador de Nota Fiscal</strong>
     <span>CBS · IBS · Reforma Tributária — calculadoras oficiais da Receita Federal</span>
@@ -20,6 +20,7 @@
     <button class="aba" data-aba="notas">Notas salvas</button>
     <button class="aba" data-aba="sistema">Sistema</button>
     <button class="aba so-admin oculto" data-aba="usuarios">Usuários</button>
+    <button class="aba so-admin oculto" data-aba="parceiros">Parceiros</button>
     <button class="aba" data-aba="ajuda">Ajuda<span class="ajd-badge" data-ajd-badge hidden>0</span></button>
   </nav>
   <div id="saude" class="saude" title="Situação dos serviços"></div>
@@ -219,6 +220,8 @@
           <option value="ativos30">Ativos nos últimos 30 dias</option>
           <option value="termo">Aceitaram o termo de uso</option>
           <option value="semtermo">Sem aceite do termo registrado</option>
+          <option value="termo-blendit">Assinaram o termo blendit</option>
+          <option value="termo-taxbraerp">Assinaram o termo taxbraerp</option>
           <option value="naoconfirmado">Email ainda não confirmado</option>
           <option value="equipe">Admins e suporte</option>
         </select>
@@ -239,6 +242,34 @@
     </div>
   </section>
 
+  <!-- ======================= PARCEIROS (administrador; ver parceiros-admin.js) ======================= -->
+  <section id="aba-parceiros" class="painel oculto">
+    <div class="cartao">
+      <div class="titulo-linha">
+        <h2>Empresas parceiras <small>painel do administrador</small></h2>
+        <div class="acoes"><button type="button" class="sec" id="parceiros-atualizar">Atualizar</button></div>
+      </div>
+      <p class="ajuda">As parceiras <strong>ativas</strong> aparecem no carrossel de parceiros da página inicial.
+        Para tirar uma do ar, deixe-a inativa: o cadastro fica guardado e pode voltar a qualquer momento.</p>
+      <form id="parceiro-form" class="parceiro-form" autocomplete="off">
+        <input type="hidden" name="id">
+        <label>Nome da empresa <input name="nome" maxlength="120" required></label>
+        <label>Logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+        <label class="marcar"><input name="ativo" type="checkbox" checked> Ativo</label>
+        <div class="parceiro-previa" id="parceiro-previa" hidden><img alt="Prévia do logo"></div>
+        <div class="acoes">
+          <button type="submit" id="parceiro-salvar">Cadastrar parceiro</button>
+          <button type="button" class="sec" id="parceiro-cancelar" hidden>Cancelar edição</button>
+        </div>
+        <p class="mensagem" id="parceiro-msg" role="status"></p>
+      </form>
+      <div class="tabela-rolagem"><table class="lista parceiros-tabela">
+        <thead><tr><th>Logo</th><th>Nome</th><th>Situação</th><th>Atualizado em</th><th></th></tr></thead>
+        <tbody id="lista-parceiros"></tbody>
+      </table></div>
+    </div>
+  </section>
+
   <!-- ======================= AJUDA (dúvidas, sugestões e erros; ver ajuda.js) ======================= -->
   <section id="aba-ajuda" class="painel oculto">
     <div class="ajd ajd-aba" id="ajd-aba"></div>
@@ -246,8 +277,8 @@
 </main>
 
 <footer class="rodape-app">
-  <img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59">
-  <p>Blend IT · SAP Silver Partner · <a href="/termo-de-uso.html" target="_blank" rel="noopener">Termo de uso</a></p>
+<!--se:blend-->  <img class="selo-sap" src="/marcas/sap-silver-partner.svg" alt="SAP Silver Partner" width="100" height="59">
+  <!--/se--><p><!--se:blend-->Blend IT · SAP Silver Partner<!--/se--><!--se:taxbraerp-->taxbraERP<!--/se--> · <a href="/termo-de-uso.html" target="_blank" rel="noopener">Termo de uso</a></p>
 </footer>
 
 <template id="tpl-linha">
@@ -269,6 +300,7 @@
 
 <script src="/comparacao-ui.js"></script>
 <script src="/app.js"></script>
+<script src="/parceiros-admin.js"></script>
 <script src="/ajuda.js"></script>
 </body>
 </html>
