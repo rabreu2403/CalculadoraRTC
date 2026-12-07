@@ -160,6 +160,9 @@ test('cada requisição usa a marca, o termo e os links do domínio acessado', a
     assert.match(lt.tipo, /svg/);
     assert.match(await lt.text(), /<svg/);
     assert.match(lb.tipo, /png/);
+    // Aba Configuração: o admin abre o termo de cada versão sem trocar a versão do navegador.
+    assert.match(await (await pedir('calculadorartc.blendit.com', '/marca/termo/taxbraerp')).text(), /taxbraERP 1\.0/);
+    assert.match(await (await pedir('taxbraerp.com.br', '/marca/termo/blend')).text(), /BLEND IT CONSULTORIA/);
   } finally { srv.close(); }
 });
 

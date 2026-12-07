@@ -7,8 +7,11 @@
 const path = require('node:path');
 const express = require('express');
 const { pool } = require('./repositorio');
-const { MARCAS, idMarca } = require('./marca');
+const { MARCAS, idMarca, pagina } = require('./marca');
 const { lerLogo, lerUrl, enviarLogo, rota, ErroParceiro } = require('./parceiros');
+
+// Endereço principal de cada versão (quem chama a calculadora), mostrado na aba Configuração.
+const ENDERECO = { blend: 'calculadorartc.blendit.com', taxbraerp: 'taxbraerp.com.br' };
 
 const PADRAO = {
   blend: path.join(__dirname, '..', 'public', 'logo-blendit.png'),
@@ -36,6 +39,11 @@ const rotasPublicas = express.Router();
 rotasPublicas.get('/marca/logo', (req, res, next) => entregar(res, idMarca()).catch(next));
 rotasPublicas.get('/marca/logo/:id(blend|taxbraerp)', (req, res, next) => entregar(res, req.params.id).catch(next));
 
+// Termo de uso de uma versão, para o administrador conferir sem trocar a versão do navegador.
+rotasPublicas.get('/marca/termo/:id(blend|taxbraerp)', (req, res) => {
+  res.set('Cache-Control', 'no-cache').type('html').send(pagina('termo-de-uso.html', req.params.id));
+});
+
 // Clique no logo: vai para a "URL principal" cadastrada da versão; sem cadastro, o site padrão da marca.
 rotasPublicas.get('/marca/site', async (req, res) => {
   const id = idMarca();
@@ -55,10 +63,16 @@ rotasAdmin.use((req, res, next) => (req.usuario?.admin ? next() : res.status(403
 
 rotasAdmin.get('/', rota(async (req, res) => {
   res.set('Cache-Control', 'no-store');
+  const { TERMO_VERSOES, termoDaVersao } = require('./auth');
   const { rows } = await pool.query('SELECT marca, logo IS NOT NULL AS tem_logo, url, atualizado_em FROM marca_logo');
+  const aceites = (await pool.query(
+    'SELECT termo_versao, count(*)::int AS n FROM usuario WHERE termo_aceito_em IS NOT NULL GROUP BY termo_versao')).rows;
   res.json(Object.values(MARCAS).map((m) => {
     const r = rows.find((x) => x.marca === m.id);
-    return { id: m.id, nome: m.nome, personalizado: Boolean(r?.tem_logo), url: r?.url || null, urlPadrao: m.site,
+    const termo = m.id === 'taxbraerp' ? 'taxbraerp' : 'blendit';
+    return { id: m.id, nome: m.nome, endereco: ENDERECO[m.id], personalizado: Boolean(r?.tem_logo), url: r?.url || null, urlPadrao: m.site,
+      termo: { nome: termo, versao: TERMO_VERSOES[m.id], url: `/marca/termo/${m.id}`,
+        aceites: aceites.filter((a) => termoDaVersao(a.termo_versao) === termo).reduce((t, a) => t + a.n, 0) },
       atualizadoEm: r?.atualizado_em || null, logoUrl: `/marca/logo/${m.id}?v=${r ? new Date(r.atualizado_em).getTime() : 0}` };
   }));
 }));
@@ -81,4 +95,4 @@ rotasAdmin.put('/:id(blend|taxbraerp)', rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
-module.exports = { rotasPublicas, rotasAdmin, PADRAO };
+module.exports = { rotasPublicas, rotasAdmin, PADRAO, ENDERECO };
