@@ -202,6 +202,7 @@ function abrirAba(nome) {
   if (nome === 'sistema') carregarSistema();
   if (nome === 'usuarios') carregarUsuarios();
   if (nome === 'parceiros') window.parceirosAdmin?.carregar();
+  if (nome === 'configuracao') window.parceirosAdmin?.carregarMarcas();
   if (nome === 'ajuda') window.ajudaApp?.aoAbrirAba();
   else window.ajudaApp?.aoSairDaAba();
 }

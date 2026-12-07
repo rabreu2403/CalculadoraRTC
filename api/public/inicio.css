@@ -97,7 +97,7 @@
   background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); font-size: 28px; font-weight: 700; }
 
 /* Versão taxbraERP (Secret URL_OWNER) */
-.ini-topo .logo-taxbra img { height: 48px; }
+.ini-topo .logo-taxbra img { height: 30px; }
 .ini-marcas-par { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
 /* Carrossel das empresas parceiras: cada logo tem largura fixa, a faixa anda quando não cabe na tela */
@@ -107,6 +107,7 @@
 .ini-carrossel-faixa li { flex: 0 0 168px; height: 84px; display: flex; align-items: center; justify-content: center;
   background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 10px 14px; box-sizing: border-box; }
 .ini-carrossel-faixa img { max-width: 100%; max-height: 60px; object-fit: contain; }
+.ini-carrossel-faixa a { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
 .ini-carrossel.anda .ini-carrossel-faixa { justify-content: flex-start; width: max-content; animation: ini-girar var(--duracao, 30s) linear infinite; }
 .ini-carrossel.anda:hover .ini-carrossel-faixa, .ini-carrossel.anda:focus-within .ini-carrossel-faixa { animation-play-state: paused; }
 /* metade da faixa (a lista original) + metade de um espaço entre logos */
@@ -116,3 +117,10 @@
   .ini-carrossel.anda .ini-carrossel-faixa { animation: none; }
   .ini-carrossel.anda .ini-carrossel-faixa li[aria-hidden] { display: none; }
 }
+
+/* Missão da taxbraERP (só na versão taxbraERP) */
+.ini-missao { max-width: 780px; margin: 36px auto 0; text-align: center; }
+.ini-missao-rotulo { margin: 0 0 6px; font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .08em; }
+.ini-missao-texto { margin: 0; font-size: clamp(19px, 2.4vw, 24px); font-weight: 600; line-height: 1.35; color: var(--texto); }
+.ini-rodape-marca { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px !important; }
+.ini-rodape-marca img { height: 24px; width: auto; background: #fff; border-radius: 6px; padding: 4px 8px; }
