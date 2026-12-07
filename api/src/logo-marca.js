@@ -15,7 +15,7 @@ const ENDERECO = { blend: 'calculadorartc.blendit.com', taxbraerp: 'taxbraerp.co
 
 const PADRAO = {
   blend: path.join(__dirname, '..', 'public', 'logo-blendit.png'),
-  taxbraerp: path.join(__dirname, '..', 'public', 'marcas', 'taxbraerp-logo.svg'),
+  taxbraerp: path.join(__dirname, '..', 'public', 'marcas', 'taxbraerp-logo.png'),
 };
 
 async function logoCadastrado(id) {

@@ -61,7 +61,7 @@ test('versão taxbraERP: logo taxbraERP, sem Blend IT, especialistas em SAP e Or
   assert.match(inicio, /id="parceiros-faixa"/);
   assert.match(inicio, /confira os valores que o seu ERP SAP ou Oracle calcula\./);
   assert.match(pagina('entrar.html', 'taxbraerp'), /logo-taxbra"><img src="\/marca\/logo"/);
-  for (const f of ['marcas/taxbraerp-logo.svg', 'marcas/taxbraerp-icone.svg', 'marcas/oracle.svg', 'og-imagem-taxbraerp.jpg']) {
+  for (const f of ['marcas/taxbraerp-logo.png', 'marcas/taxbraerp-icone.png', 'marcas/oracle.svg', 'og-imagem-taxbraerp.jpg']) {
     assert.ok(fs.existsSync(path.join(PUBLICO, f)), `falta ${f}`);
   }
 });
@@ -157,8 +157,7 @@ test('cada requisição usa a marca, o termo e os links do domínio acessado', a
     // Sem logo cadastrado pelo administrador (ou sem banco), cada endereço recebe o logo padrão da sua marca.
     const [lt, lb] = await Promise.all([pedir('taxbraerp.com.br', '/marca/logo'), pedir('calculadorartc.blendit.com', '/marca/logo')]);
     assert.equal(lt.status, 200);
-    assert.match(lt.tipo, /svg/);
-    assert.match(await lt.text(), /<svg/);
+    assert.match(lt.tipo, /png/);
     assert.match(lb.tipo, /png/);
     // Aba Configuração: o admin abre o termo de cada versão sem trocar a versão do navegador.
     assert.match(await (await pedir('calculadorartc.blendit.com', '/marca/termo/taxbraerp')).text(), /taxbraERP 1\.0/);
