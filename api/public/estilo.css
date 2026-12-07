@@ -226,5 +226,6 @@ label.em-linha { flex-direction: row; align-items: center; gap: 6px; }
 .logo-site { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--borda, #dde3ea); border-radius: 10px; }
 .logo-site-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .logo-site-cab small { color: #5b6b7b; }
+.logo-site-termo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; padding: 8px 10px; background: #f4f6f9; border-radius: 8px; }
 .logo-site-previa img { max-height: 56px; max-width: 260px; }
 .parceiro-previa img, .parceiro-logo img { display: block; max-height: 48px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; }

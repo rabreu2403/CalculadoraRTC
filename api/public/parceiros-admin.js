@@ -114,16 +114,18 @@
   });
 
   // ------------------------------------------------ Aba Configuração: logo do site de cada endereço (Blend IT e taxbraERP)
-  const ENDERECO = { blend: 'calculadorartc.blendit.com', taxbraerp: 'taxbraerp.com.br' };
   let marcas = [];
 
   function mostrarMarcas() {
     $('#logos-site').innerHTML = marcas.map((m) => `<form class="logo-site" data-marca="${esc(m.id)}" autocomplete="off">
-      <div class="logo-site-cab"><strong>${esc(m.nome)}</strong> <small>chamado por ${esc(ENDERECO[m.id] || m.id)}</small>
-        <span class="selo ${m.personalizado ? 'ok' : ''}">${m.personalizado ? 'Logo enviado' : 'Logo padrão'}</span></div>
+      <div class="logo-site-cab"><strong>${esc(m.nome)}</strong> <small>chamado por ${esc(m.endereco)}</small>
+        <span class="selo ${m.personalizado ? 'ok' : ''}">${m.personalizado ? 'Logo enviado por você' : 'Logo da marca'}</span></div>
       <div class="parceiro-previa logo-site-previa"><img src="${esc(m.logoUrl)}" alt="Logo atual de ${esc(m.nome)}"></div>
       <label>Novo logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
-      <label>URL principal <small>(opcional; vazio = ${esc(m.urlPadrao.replace(/^https?:\/\//, ''))})</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || '')}" placeholder="${esc(m.urlPadrao)}"></label>
+      <label>URL principal <small>(aberta ao clicar no logo)</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || m.urlPadrao)}" placeholder="${esc(m.urlPadrao)}"></label>
+      <div class="logo-site-termo"><span>Termo de uso: <strong>${esc(m.termo.nome)}</strong> · versão ${esc(m.termo.versao)}
+        · aceito por ${m.termo.aceites} ${m.termo.aceites === 1 ? 'usuário' : 'usuários'}</span>
+        <a href="${esc(m.termo.url)}" target="_blank" rel="noopener">Ver o termo</a></div>
       <div class="acoes"><button type="submit">Salvar</button>
         ${m.personalizado ? '<button type="button" class="sec" data-padrao>Voltar ao logo padrão</button>' : ''}</div>
       <p class="mensagem" role="status"></p>
