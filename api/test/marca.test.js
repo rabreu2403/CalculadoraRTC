@@ -58,6 +58,7 @@ test('versão taxbraERP: logo taxbraERP, sem Blend IT, especialistas em SAP e Or
   assert.match(inicio, /Tire dúvidas com especialistas no motor de cálculo do SAP e Oracle/);
   assert.match(inicio, /Nossos parceiros trabalham com a tributação no ERP SAP e Oracle no dia a dia/);
   assert.match(inicio, /id="parceiros-faixa"/);
+  assert.match(inicio, /confira os valores que o seu ERP SAP ou Oracle calcula\./);
   assert.match(pagina('entrar.html', 'taxbraerp'), /src="\/marcas\/taxbraerp-completo\.png"/);
   for (const f of ['marcas/taxbraerp.png', 'marcas/taxbraerp-completo.png', 'marcas/taxbraerp-icone.png', 'marcas/oracle.svg', 'og-imagem-taxbraerp.jpg']) {
     assert.ok(fs.existsSync(path.join(PUBLICO, f)), `falta ${f}`);
