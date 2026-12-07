@@ -438,6 +438,9 @@ app.get('/api/atualizacoes', rota(async (req, res) => {
 // ---------------------------------------------------------------- Web
 
 const publico = path.join(__dirname, '..', 'public');
+// Sem sessão, a calculadora e as telas de nota vão direto (no servidor) para a abertura ou o login.
+app.get(['/', '/index.html'], auth.paginaComLogin('/inicio'));
+app.get(['/notas/:id/espelho', '/notas/:id/comparar'], auth.paginaComLogin('/entrar.html'));
 app.use(marca.paginas); // páginas .html com a marca do endereço acessado (Blend IT ou taxbraERP)
 app.use(express.static(publico, { index: 'index.html' }));
 const enviarPagina = (arquivo) => (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(marca.pagina(arquivo));

@@ -427,6 +427,20 @@ function exigirLogin(req, res, next) {
     .catch(next);
 }
 
+/**
+ * Páginas do app (tela da calculadora, espelho, comparação): sem sessão, já manda para a página de abertura
+ * no servidor, em vez de mostrar a calculadora e só depois a tela trocar (o "pisca" de meio segundo).
+ */
+const paginaComLogin = (destino) => (req, res, next) => {
+  autenticar(lerToken(req))
+    .then((u) => {
+      if (u) return next();
+      res.set('Cache-Control', 'no-store');
+      return res.redirect(302, `${destino}?volta=${encodeURIComponent(req.originalUrl)}`);
+    })
+    .catch(() => next()); // banco fora do ar: a página abre e a própria tela avisa
+};
+
 // ---------------------------------------------------------------- Regras para apagar os dados
 
 const rotasConta = express.Router();
@@ -502,4 +516,4 @@ rotasAdmin.get('/usuarios', rota(async (req, res) => {
   })).sort(compararUsuarios));
 }));
 
-module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, TERMO_VERSOES, termoVersao, termoDaVersao, emailsAdmin, ehAdmin };
+module.exports = { rotas, rotasConta, rotasAdmin, exigirLogin, paginaComLogin, ErroAcesso, validarCadastro, TERMO_VERSAO, TERMO_VERSOES, termoVersao, termoDaVersao, emailsAdmin, ehAdmin };
