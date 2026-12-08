@@ -244,7 +244,13 @@ test('tema por endereço: claro ou escuro vira data-theme na página; automátic
     definirTema('taxbraerp', 'qualquer');
     assert.equal(temaDe('taxbraerp'), 'auto');
     assert.doesNotMatch(pagina('index.html', 'taxbraerp'), /data-theme/);
-  } finally { definirTema('taxbraerp', null); definirTema('blend', null); }
+    const { definirTamanhoLogo, tamanhoLogoDe } = require('../src/marca');
+    definirTamanhoLogo('taxbraerp', 130);
+    assert.match(pagina('inicio.html', 'taxbraerp'), /<html[^>]*style="--logo-escala:1\.3"/);
+    definirTamanhoLogo('taxbraerp', 900);
+    assert.equal(tamanhoLogoDe('taxbraerp'), 100);
+    assert.doesNotMatch(pagina('inicio.html', 'taxbraerp'), /--logo-escala/);
+  } finally { definirTema('taxbraerp', null); definirTema('blend', null); require('../src/marca').definirTamanhoLogo('taxbraerp', null); }
   const css = fs.readFileSync(path.join(PUBLICO, 'estilo.css'), 'utf8');
   assert.match(css, /:root\[data-theme="dark"\] \{/);
 });

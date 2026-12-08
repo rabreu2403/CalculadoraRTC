@@ -7,7 +7,7 @@
 const path = require('node:path');
 const express = require('express');
 const { pool } = require('./repositorio');
-const { MARCAS, idMarca, pagina, definirTema, temaDe } = require('./marca');
+const { MARCAS, idMarca, pagina, definirTema, temaDe, definirTamanhoLogo, tamanhoLogoDe, TAMANHO_MIN, TAMANHO_MAX } = require('./marca');
 const { lerLogo, lerUrl, enviarLogo, rota, ErroParceiro } = require('./parceiros');
 
 // Endereço principal de cada versão (quem chama a calculadora), mostrado na aba Configuração.
@@ -37,8 +37,12 @@ async function entregar(res, id) {
 const TEMAS_VALIDOS = ['auto', 'claro', 'escuro'];
 async function carregarTemas() {
   try {
-    const { rows } = await pool.query('SELECT marca, tema FROM marca_logo');
-    for (const id of Object.keys(MARCAS)) definirTema(id, rows.find((r) => r.marca === id)?.tema);
+    const { rows } = await pool.query('SELECT marca, tema, logo_tamanho FROM marca_logo');
+    for (const id of Object.keys(MARCAS)) {
+      const r = rows.find((x) => x.marca === id);
+      definirTema(id, r?.tema);
+      definirTamanhoLogo(id, r?.logo_tamanho);
+    }
   } catch { /* banco fora do ar: mantém o que já estava */ }
 }
 function iniciarTemas() {
@@ -83,7 +87,7 @@ rotasAdmin.get('/', rota(async (req, res) => {
   res.json(Object.values(MARCAS).map((m) => {
     const r = rows.find((x) => x.marca === m.id);
     const termo = m.id === 'taxbraerp' ? 'taxbraerp' : 'blendit';
-    return { id: m.id, nome: m.nome, endereco: ENDERECO[m.id], tema: temaDe(m.id), personalizado: Boolean(r?.tem_logo), url: r?.url || null, urlPadrao: m.site,
+    return { id: m.id, nome: m.nome, endereco: ENDERECO[m.id], tema: temaDe(m.id), tamanhoLogo: tamanhoLogoDe(m.id), personalizado: Boolean(r?.tem_logo), url: r?.url || null, urlPadrao: m.site,
       termo: { nome: termo, versao: TERMO_VERSOES[m.id], url: `/marca/termo/${m.id}`,
         aceites: aceites.filter((a) => termoDaVersao(a.termo_versao) === termo).reduce((t, a) => t + a.n, 0) },
       atualizadoEm: r?.atualizado_em || null, logoUrl: `/marca/logo/${m.id}?v=${r ? new Date(r.atualizado_em).getTime() : 0}` };
@@ -97,7 +101,12 @@ rotasAdmin.put('/:id(blend|taxbraerp)', rota(async (req, res) => {
   const temLogo = 'logo' in corpo;
   const temUrl = 'url' in corpo;
   const temTema = 'tema' in corpo;
-  if (!temLogo && !temUrl && !temTema) throw new ErroParceiro('Nada para salvar.');
+  const temTamanho = 'tamanhoLogo' in corpo;
+  if (!temLogo && !temUrl && !temTema && !temTamanho) throw new ErroParceiro('Nada para salvar.');
+  const tamanho = temTamanho ? Number(corpo.tamanhoLogo) : null;
+  if (temTamanho && !(Number.isInteger(tamanho) && tamanho >= TAMANHO_MIN && tamanho <= TAMANHO_MAX)) {
+    throw new ErroParceiro(`Tamanho do logo: informe um número inteiro de ${TAMANHO_MIN} a ${TAMANHO_MAX} (%).`);
+  }
   if (temTema && !TEMAS_VALIDOS.includes(corpo.tema)) throw new ErroParceiro('Tema inválido: escolha automático, claro ou escuro.');
   const logo = temLogo && corpo.logo ? lerLogo(corpo.logo) : null;
   const url = temUrl ? lerUrl(corpo.url) : null;
@@ -110,6 +119,10 @@ rotasAdmin.put('/:id(blend|taxbraerp)', rota(async (req, res) => {
   if (temTema) {
     await pool.query('UPDATE marca_logo SET tema = $2, atualizado_em = now() WHERE marca = $1', [req.params.id, corpo.tema]);
     definirTema(req.params.id, corpo.tema);
+  }
+  if (temTamanho) {
+    await pool.query('UPDATE marca_logo SET logo_tamanho = $2, atualizado_em = now() WHERE marca = $1', [req.params.id, tamanho]);
+    definirTamanhoLogo(req.params.id, tamanho);
   }
   res.json({ ok: true });
 }));
