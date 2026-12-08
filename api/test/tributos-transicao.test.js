@@ -1,0 +1,115 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const transicao = require('../src/tributos-transicao');
+const { normalizarNota } = require('../src/simulacao');
+const { gerarXmlNfe } = require('../src/nfe-xml');
+const { gerarXmlNfse } = require('../src/nfse-xml');
+const { lerXml } = require('../src/importacao');
+
+const material = {
+  tipo: 'material', regime: 'regular', dataFatoGerador: '2026-12-10', uf: 'SP', municipio: 3550308,
+  itens: [{ descricao: 'Notebook', ncm: '84713012', cClassTrib: '000001', quantidade: 1, valorUnitario: 1000 }],
+};
+const servico = {
+  tipo: 'servico', regime: 'regular', dataFatoGerador: '2026-12-10', uf: 'SP', municipio: 3550308,
+  itens: [{ descricao: 'Suporte', nbs: '115013000', cClassTrib: '000001', quantidade: 10, valorUnitario: 100 }],
+};
+
+test.afterEach(() => transicao.definirPadroes(null));
+
+test('ICMS/ISS valem integrais até 2028, caem 10% ao ano de 2029 a 2032 e acabam em 2033', () => {
+  assert.deepStrictEqual([2026, 2028, 2029, 2030, 2031, 2032, 2033, 2040].map(transicao.fatorTransicao),
+    [1, 1, 0.9, 0.8, 0.7, 0.6, 0, 0]);
+});
+
+test('padrão: ICMS da UF sai da base do IBS/CBS (LC 214, art. 12, § 2º, V)', () => {
+  const it = normalizarNota(material).itens[0];
+  assert.strictEqual(it.valorItem, 1000);
+  assert.strictEqual(it.aliquotaIcms, 18);
+  assert.strictEqual(it.v_icms, 180);
+  assert.strictEqual(it.baseCalculo, 820);
+});
+
+test('serviço: ISS padrão de 5%, alíquota do item e redução da transição', () => {
+  let it = normalizarNota(servico).itens[0];
+  assert.strictEqual(it.aliquotaIss, 5);
+  assert.strictEqual(it.v_iss, 50);
+  assert.strictEqual(it.baseCalculo, 950);
+  it = normalizarNota({ ...servico, dataFatoGerador: '2030-01-15', aliquotas: { cbs: 8.8, ibsUf: 5, ibsMun: 5 },
+    itens: [{ ...servico.itens[0], aliquotaIss: '2,5' }] }).itens[0];
+  assert.strictEqual(it.aliquotaIss, 2.5);
+  assert.strictEqual(it.aliquotaEfetiva, 2); // 80% em 2030
+  assert.strictEqual(it.v_iss, 20);
+  assert.strictEqual(it.baseCalculo, 980);
+  it = normalizarNota({ ...servico, dataFatoGerador: '2033-01-15', aliquotas: { cbs: 8.8, ibsUf: 5, ibsMun: 5 } }).itens[0];
+  assert.strictEqual(it.v_iss, 0);
+  assert.strictEqual(it.baseCalculo, 1000);
+});
+
+test('a nota muda a regra da base, e o item pode digitar a base', () => {
+  let it = normalizarNota({ ...material, baseIbsCbs: { excluirIcms: false, outrasExclusoes: 9.25 } }).itens[0];
+  assert.strictEqual(it.v_icms, 180); // ICMS continua calculado
+  assert.strictEqual(it.baseCalculo, 907.5); // 1000 − 9,25%
+  it = normalizarNota({ ...material, itens: [{ ...material.itens[0], baseIbsCbs: 700 }] }).itens[0];
+  assert.strictEqual(it.baseCalculo, 700);
+  assert.strictEqual(it.baseCalculada, 820);
+  assert.strictEqual(it.baseIbsCbsInformada, 700);
+});
+
+test('valida os percentuais e a base digitada', () => {
+  assert.throws(() => normalizarNota({ ...material, baseIbsCbs: { outrasExclusoes: 120 } }),
+    (e) => e.erros.some((x) => x.campo === 'baseIbsCbs.outrasExclusoes'));
+  assert.throws(() => normalizarNota({ ...material, itens: [{ ...material.itens[0], aliquotaIcms: -1, baseIbsCbs: 'x' }] }),
+    (e) => e.erros.some((x) => x.campo === 'itens[0].aliquotaIcms') && e.erros.some((x) => x.campo === 'itens[0].baseIbsCbs'));
+});
+
+test('Simples Nacional: sem alíquota no item, não calcula ICMS (vai no DAS)', () => {
+  const it = normalizarNota({ ...material, regime: 'simples' }).itens[0];
+  assert.strictEqual(it.v_icms, 0);
+  assert.strictEqual(it.baseCalculo, 1000);
+});
+
+test('padrões do administrador valem para as notas sem valor informado', () => {
+  transicao.definirPadroes({ baseIbsCbs: { excluirIcms: false }, issPadrao: 3, icmsPorUf: { SP: 12 } });
+  const m = normalizarNota(material).itens[0];
+  assert.strictEqual(m.v_icms, 120);
+  assert.strictEqual(m.baseCalculo, 1000);
+  assert.strictEqual(normalizarNota(servico).itens[0].v_iss, 30);
+  assert.strictEqual(transicao.padroes().icmsPorUf.RJ, 20); // UF não enviada fica com o valor de fábrica
+  assert.throws(() => transicao.normalizarPadroes({ issPadrao: 101 }), /ISS padrão/);
+});
+
+const notaSalva = (tipo) => ({
+  numero: 3, tipo, regime: 'regular', uf: 'SP', municipio: 3550308, dataFatoGerador: '2026-12-10T12:00:00-03:00',
+  emitente: { cnpj: '12345678000195', nome: 'Emitente' }, destinatario: {}, aliquotas: {},
+  baseIbsCbs: { excluirIcms: true, excluirIss: true, outrasExclusoes: 0 },
+  totais: { valorBruto: 1000, valorItens: 1000, baseCalculo: tipo === 'servico' ? 950 : 820, cbs: 7.38, ibs: 0.82, ibsUf: 0.82, ibsMun: 0,
+    tributos: 8.2, icms: tipo === 'servico' ? 0 : 180, iss: tipo === 'servico' ? 50 : 0, valorNota: 1000 },
+  itens: [{ numero: 1, descricao: 'X', ncm: '84713012', nbs: '115013000', cClassTrib: '000001', cst: '000', quantidade: 10, valorUnitario: 100,
+    valorItem: 1000, baseCalculo: tipo === 'servico' ? 950 : 820, aliquotaIcms: 18, aliquotaIss: 5,
+    aliquotaEfetiva: tipo === 'servico' ? 5 : 18,
+    tributos: { cbs: 7.38, ibs: 0.82, total: 8.2, icms: tipo === 'servico' ? 0 : 180, iss: tipo === 'servico' ? 50 : 0 } }],
+});
+
+test('NF-e leva o ICMS no grupo ICMS00 e nos totais; valor da nota não perde o ICMS', () => {
+  const { xml } = gerarXmlNfe(notaSalva('material'));
+  assert.match(xml, /<ICMS00><orig>0<\/orig><CST>00<\/CST><modBC>3<\/modBC><vBC>1000.00<\/vBC><pICMS>18.0000<\/pICMS><vICMS>180.00<\/vICMS><\/ICMS00>/);
+  assert.match(xml, /<ICMSTot><vBC>1000.00<\/vBC><vICMS>180.00<\/vICMS>/);
+  assert.match(xml, /<vNF>1000.00<\/vNF>/);
+  assert.match(xml, /<vBCIBSCBS>820.00<\/vBCIBSCBS>/);
+});
+
+test('NFS-e leva o ISS, a base do IBS/CBS e volta igual na importação', () => {
+  const nota = notaSalva('servico');
+  nota.itens.push({ ...nota.itens[0], numero: 2 });
+  const xml = gerarXmlNfse(nota, 'São Paulo');
+  assert.match(xml, /<vBC>1000.00<\/vBC>\n<pAliqAplic>5.00<\/pAliqAplic>\n<vISSQN>50.00<\/vISSQN>\n<vLiq>1000.00<\/vLiq>/);
+  assert.match(xml, /<tribISSQN>1<\/tribISSQN><pAliq>5.00<\/pAliq><tpRetISSQN>1<\/tpRetISSQN>/);
+  assert.match(xml, /= 1000.00 \| Base IBS\/CBS 950.00 \| CBS 7.38 IBS 0.82 ISS 50.00/);
+  const { documento, nota: entrada } = lerXml(xml);
+  assert.strictEqual(documento.itens.length, 2);
+  assert.strictEqual(documento.itens[0].tributos.baseCalculo, 950);
+  assert.strictEqual(entrada.itens[0].aliquotaIss, 5);
+  assert.strictEqual(normalizarNota(entrada).itens[0].baseCalculo, 950);
+});

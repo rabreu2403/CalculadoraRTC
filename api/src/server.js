@@ -23,6 +23,7 @@ const ajuda = require('./ajuda');
 const parceiros = require('./parceiros');
 const logoMarca = require('./logo-marca');
 const marca = require('./marca');
+const configTributos = require('./config-tributos');
 
 const app = express();
 app.disable('x-powered-by');
@@ -44,7 +45,10 @@ app.use('/api', (req, res, next) => {
   if (req.path === '/saude') return next(); // aberta (não expõe dados)
   return auth.exigirLogin(req, res, next);
 });
+app.use('/api', configTributos.atualizar); // padrões de base IBS/CBS e ICMS/ISS da aba Configuração
 app.use('/api/conta', auth.rotasConta);
+app.use('/api/config/tributos', configTributos.rotas);
+app.use('/api/admin/tributos', configTributos.rotasAdmin); // padrões tributários (só o administrador)
 app.use('/api/admin/marcas', logoMarca.rotasAdmin); // logo do site de cada versão (só o administrador)
 app.use('/api/admin/parceiros', parceiros.rotasAdmin); // cadastro de empresas parceiras (só o administrador)
 app.use('/api/admin', auth.rotasAdmin);
@@ -491,11 +495,15 @@ function notaParaEntrada(n) {
     destinatario: n.destinatario,
     aliquotas: n.aliquotas,
     simples: n.simples,
+    // Nota salva antes do ICMS/ISS: recalcula como antes (base = valor do item, sem ICMS/ISS).
+    baseIbsCbs: n.baseIbsCbs || { excluirIcms: false, excluirIss: false, outrasExclusoes: 0 },
     observacoes: n.observacoes,
     itens: n.itens.map((i) => ({
       descricao: i.descricao, ncm: i.ncm, nbs: i.nbs, cst: i.cst, cClassTrib: i.cClassTrib,
       quantidade: i.quantidade, unidade: i.unidade, valorUnitario: i.valorUnitario, desconto: i.desconto,
       outros: i.outros, valorImpostoSeletivo: i.valorImpostoSeletivo,
+      ...(n.baseIbsCbs ? { aliquotaIcms: i.aliquotaIcms, aliquotaIss: i.aliquotaIss, baseIbsCbs: i.baseIbsCbsInformada ?? undefined }
+        : { aliquotaIcms: 0, aliquotaIss: 0 }),
     })),
   };
 }
@@ -519,6 +527,7 @@ function respostaSemGravar(nota, calc) {
     emitente: nota.emitente,
     destinatario: nota.destinatario,
     aliquotas: nota.aliquotas,
+    baseIbsCbs: nota.baseIbsCbs,
     situacao: calc.situacao,
     dataFatoGerador: nota.dataFatoGerador,
     uf: nota.uf,
@@ -530,9 +539,19 @@ function respostaSemGravar(nota, calc) {
       numero: i.numero, descricao: i.descricao, ncm: i.ncm, nbs: i.nbs, cst: i.cst, cClassTrib: i.cClassTrib,
       quantidade: i.quantidade, unidade: i.unidade, valorUnitario: i.valorUnitario, desconto: i.desconto,
       outros: i.outros, baseCalculo: i.baseCalculo, estado: i.estado,
-      tributos: { cbs: i.v_cbs, ibsUf: i.v_ibs_uf, ibsMun: i.v_ibs_mun, ibs: i.v_ibs, impostoSeletivo: i.v_is, total: i.total_tributos },
+      ...camposIcmsIss(i),
+      tributos: { cbs: i.v_cbs, ibsUf: i.v_ibs_uf, ibsMun: i.v_ibs_mun, ibs: i.v_ibs, impostoSeletivo: i.v_is, total: i.total_tributos,
+        icms: i.v_icms, iss: i.v_iss, totalComIcmsIss: i.total_com_icms_iss },
       grupoOficial: i.tributos, erros: i.erros,
     })),
+  };
+}
+
+/** ICMS/ISS e base do IBS/CBS de um item calculado (mesmo formato de repo.buscar). */
+function camposIcmsIss(i) {
+  return {
+    valorItem: i.valorItem, aliquotaIcms: i.aliquotaIcms, aliquotaIss: i.aliquotaIss, aliquotaEfetiva: i.aliquotaEfetiva,
+    fatorTransicao: i.fatorTransicao, baseIbsCbsInformada: i.baseIbsCbsInformada,
   };
 }
 
@@ -555,6 +574,7 @@ if (require.main === module) {
   // No Replit o banco pode ser preparado à parte (npm run db:migrar) com MIGRAR_AO_INICIAR=false.
   const preparar = process.env.MIGRAR_AO_INICIAR === 'false' ? Promise.resolve() : repo.migrar();
   preparar
+    .then(() => configTributos.carregar().catch((e) => console.warn('Padrões tributários: usando os de fábrica.', e.message)))
     .then(() => app.listen(config.porta, '0.0.0.0', () => {
       console.log(`Simulador NF ouvindo na porta ${config.porta}`);
       require('./limpeza').iniciarAgendador(); // apaga os dados de quem pediu, todo dia às 23h59 (Brasília)

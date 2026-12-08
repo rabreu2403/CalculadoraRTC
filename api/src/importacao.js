@@ -9,6 +9,7 @@
 //     quais campos foram achados e pode ser corrigido à mão.
 
 const { XMLParser } = require('fast-xml-parser');
+const { fatorTransicao } = require('./tributos-transicao');
 
 class ErroImportacao extends Error {
   constructor(mensagem, status = 422) {
@@ -125,6 +126,8 @@ function lerNfe(inf) {
       valorBruto: numero(texto(prod.vProd)),
       desconto: numero(texto(prod.vDesc)) || 0,
       outros: arred2(outros),
+      // ICMS do XML (já reduzido na transição); XML sem pICMS = sem ICMS destacado.
+      aliquotaAplicada: imp.ICMS ? (acharNum(imp.ICMS, 'pICMS') ?? 0) : 0,
       tributos: {
         baseCalculo: g ? acharNum(g, 'vBC') : null,
         pCBS: g ? acharNum(g, 'pCBS') : null,
@@ -201,6 +204,9 @@ function lerNfse(infNFSe, infDPSDireto) {
   const valoresNota = ibscbsNota?.valores || {};
   const totCIBS = ibscbsNota?.totCIBS || {};
   const tribDps = achar(ibscbsDps, 'gIBSCBS') || {};
+  // Alíquota do ISS aplicada (já reduzida na transição): na DPS (tribMun/pAliq) ou na NFS-e (valores/pAliqAplic).
+  // Sem alíquota no XML = sem ISS destacado.
+  const pIss = acharNum(valoresDps.trib?.tribMun, 'pAliq') ?? acharNum(infNFSe?.valores, 'pAliqAplic') ?? 0;
 
   const tributos = {
     baseCalculo: ibscbsNota ? acharNum(valoresNota, 'vBC') : null,
@@ -228,6 +234,7 @@ function lerNfse(infNFSe, infDPSDireto) {
     valorBruto: vServ,
     desconto: vDesc,
     outros: 0,
+    aliquotaAplicada: pIss,
     tributos,
   };
   const pedidos = lista(achar(serv.infoCompl, 'gItemPed')).map((g) => texto(g.xItemPed) || '');
@@ -235,7 +242,7 @@ function lerNfse(infNFSe, infDPSDireto) {
   const doSimulador = pedidos.length > 1 ? pedidos.map(itemDoSimulador) : [];
   let itens = [item];
   if (doSimulador.length && doSimulador.every(Boolean)) {
-    itens = doSimulador.map((it) => ({ ...it, cst: it.cClassTrib.slice(0, 3) }));
+    itens = doSimulador.map((it) => ({ ...it, cst: it.cClassTrib.slice(0, 3), aliquotaAplicada: it.tributos.iss ? pIss : 0 }));
     if (item.cst) itens.forEach((it) => { if (it.cClassTrib === item.cClassTrib) it.cst = item.cst; });
     avisos.push(`NFS-e com ${itens.length} itens descritos em infoCompl (gItemPed): os itens foram importados um a um.`);
   } else if (pedidos.length > 1) {
@@ -272,14 +279,16 @@ function lerNfse(infNFSe, infDPSDireto) {
   return { documento, nota: entradaDaNota(documento), avisos };
 }
 
-// "1) Suporte em TI | NBS 115013000 | cClassTrib 000001 | 10 x 150.00 = 1500.00 | CBS 132.00 IBS 1.50"
-const ITEM_PED = /^(\d+)\) (.*) \| NBS (\d{9}|-) \| cClassTrib (\d{6}) \| ([\d.]+) x ([\d.]+) = (-?[\d.]+) \| CBS ([\d.]+) IBS ([\d.]+)$/;
+// "1) Suporte em TI | NBS 115013000 | cClassTrib 000001 | 10 x 150.00 = 1500.00 | Base IBS/CBS 1425.00 | CBS 132.00 IBS 1.50 ISS 75.00"
+// (notas antigas não têm "Base IBS/CBS" nem "ISS": lá a base era o próprio valor)
+const ITEM_PED = /^(\d+)\) (.*) \| NBS (\d{9}|-) \| cClassTrib (\d{6}) \| ([\d.]+) x ([\d.]+) = (-?[\d.]+)(?: \| Base IBS\/CBS (-?[\d.]+))? \| CBS ([\d.]+) IBS ([\d.]+)(?: ISS ([\d.]+))?$/;
 function itemDoSimulador(linha) {
   const m = String(linha).match(ITEM_PED);
   if (!m) return null;
   const quantidade = Number(m[5]);
   const valorUnitario = Number(m[6]);
   const base = Number(m[7]);
+  const baseIbsCbs = m[8] === undefined ? base : Number(m[8]);
   const bruto = arred2(quantidade * valorUnitario);
   return {
     numero: Number(m[1]),
@@ -293,8 +302,9 @@ function itemDoSimulador(linha) {
     desconto: bruto > base ? arred2(bruto - base) : 0,
     outros: base > bruto ? arred2(base - bruto) : 0,
     tributos: {
-      baseCalculo: base, pCBS: null, pIBSUF: null, pIBSMun: null,
-      cbs: Number(m[8]), ibsUf: null, ibsMun: null, ibs: Number(m[9]), impostoSeletivo: null,
+      baseCalculo: baseIbsCbs, pCBS: null, pIBSUF: null, pIBSMun: null,
+      cbs: Number(m[9]), ibsUf: null, ibsMun: null, ibs: Number(m[10]), impostoSeletivo: null,
+      iss: m[11] === undefined ? null : Number(m[11]),
     },
   };
 }
@@ -308,6 +318,9 @@ function aliquotasDoPrimeiro(itens) {
 function entradaDaNota(d) {
   const emitDoc = d.emitente.doc || '';
   const data = d.competencia || (d.dataEmissao ? d.dataEmissao.slice(0, 10) : null);
+  // O XML traz a alíquota de ICMS/ISS já reduzida na transição; a nota guarda a fixada pela UF/município.
+  const fator = fatorTransicao(data ? Number(String(data).slice(0, 4)) : null);
+  const nominal = (p) => (p === null || p === undefined || !fator ? undefined : Math.round((p / fator) * 10000) / 10000);
   return {
     tipo: d.tipo,
     regime: d.regime,
@@ -329,6 +342,7 @@ function entradaDaNota(d) {
       valorUnitario: it.valorUnitario ?? it.valorBruto ?? 0,
       desconto: it.desconto || 0,
       outros: it.outros || 0,
+      [d.tipo === 'servico' ? 'aliquotaIss' : 'aliquotaIcms']: nominal(it.aliquotaAplicada),
     })),
   };
 }

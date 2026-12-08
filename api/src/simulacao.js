@@ -6,6 +6,7 @@
 
 const crypto = require('node:crypto');
 const oficiais = require('./oficiais');
+const transicao = require('./tributos-transicao');
 
 const TIPOS = ['material', 'servico'];
 const REGIMES = ['regular', 'simples'];
@@ -81,6 +82,10 @@ function normalizarNota(entrada) {
     pIBSSN: s.pIBSSN === undefined || s.pIBSSN === '' ? null : num(s.pIBSSN),
   };
 
+  // Base do IBS/CBS da nota (exclusões de ICMS/ISS); sem informar, vale o padrão da aba Configuração.
+  const { regra: baseIbsCbs, erros: errosBase } = transicao.lerRegraBase(e.baseIbsCbs);
+  erros.push(...errosBase);
+
   const itensEntrada = Array.isArray(e.itens) ? e.itens : [];
   if (itensEntrada.length === 0) erros.push({ campo: 'itens', mensagem: 'A nota precisa de pelo menos um item.' });
   if (itensEntrada.length > 990) erros.push({ campo: 'itens', mensagem: 'Máximo de 990 itens por nota.' });
@@ -110,8 +115,24 @@ function normalizarNota(entrada) {
     if (tipo === 'servico' && !nbs) erros.push({ campo: `${p}.nbs`, mensagem: 'Item de serviço precisa do NBS.' });
 
     const bruto = quantidade * valorUnitario;
-    const baseCalculo = arred2(bruto + outros - desconto);
-    if (baseCalculo < 0) erros.push({ campo: `${p}.desconto`, mensagem: 'Desconto maior que o valor do item.' });
+    const valorItem = arred2(bruto + outros - desconto);
+    if (valorItem < 0) erros.push({ campo: `${p}.desconto`, mensagem: 'Desconto maior que o valor do item.' });
+
+    // ICMS (material) ou ISS (serviço): alíquota fixada pela UF/município; sem informar, vale o padrão.
+    const campoAliq = tipo === 'servico' ? 'aliquotaIss' : 'aliquotaIcms';
+    const aliqInformada = num(it[campoAliq], null);
+    const aliquota = aliqInformada === null ? transicao.aliquotaPadrao({ tipo, uf, regime }) : aliqInformada;
+    if (Number.isNaN(aliquota) || aliquota < 0 || aliquota > 100) {
+      erros.push({ campo: `${p}.${campoAliq}`, mensagem: `Alíquota de ${tipo === 'servico' ? 'ISS' : 'ICMS'} deve ficar entre 0 e 100%.` });
+    }
+    const baseInformada = num(it.baseIbsCbs, null);
+    if (baseInformada !== null && (Number.isNaN(baseInformada) || baseInformada < 0)) {
+      erros.push({ campo: `${p}.baseIbsCbs`, mensagem: 'Base do IBS/CBS inválida.' });
+    }
+    const calc = transicao.calcularItem({
+      tipo, ano, valorItem: Math.max(0, valorItem || 0), aliquota: Number.isFinite(aliquota) ? aliquota : 0, regra: baseIbsCbs,
+      baseInformada: Number.isFinite(baseInformada) ? baseInformada : null,
+    });
 
     return {
       numero: i + 1,
@@ -128,7 +149,11 @@ function normalizarNota(entrada) {
       valorImpostoSeletivo: arred2(valorIS),
       cAtivSN: it.cAtivSN ? String(it.cAtivSN).padStart(2, '0') : null,
       valorBruto: arred2(bruto),
-      baseCalculo,
+      valorItem,
+      aliquotaIcms: tipo === 'servico' ? null : aliquota,
+      aliquotaIss: tipo === 'servico' ? aliquota : null,
+      baseIbsCbsInformada: Number.isFinite(baseInformada) ? arred2(baseInformada) : null,
+      ...calc,
     };
   });
 
@@ -145,6 +170,7 @@ function normalizarNota(entrada) {
     destinatario: e.destinatario || {},
     aliquotas,
     simples,
+    baseIbsCbs,
     observacoes: e.observacoes ? String(e.observacoes).slice(0, 2000) : null,
     itens,
   };
@@ -260,8 +286,8 @@ async function calcular(nota, id = crypto.randomUUID()) {
     const errosOperacao = r.corpo?.errors || r.corpo?.erros || [{ detail: r.corpo?.detail || `HTTP ${r.status}` }];
     return {
       situacao: 'FALHA',
-      itens: nota.itens.map((it) => ({ ...it, estado: 'NAO_CALCULADO', erros: errosOperacao, tributos: null, ...zeros() })),
-      totais: { erros: errosOperacao },
+      itens: nota.itens.map((it) => comIcmsIss({ ...it, estado: 'NAO_CALCULADO', erros: errosOperacao, tributos: null, ...zeros() })),
+      totais: { erros: errosOperacao, ...totaisIcmsIss(nota.itens) },
       requisicao,
       resposta: r.corpo,
       statusOficial: r.status,
@@ -277,15 +303,16 @@ async function calcular(nota, id = crypto.randomUUID()) {
     const estado = obj?.estadoItem || 'SEM_RESPOSTA';
     if (!ESTADOS_OK.includes(estado)) {
       comErro += 1;
-      return { ...it, estado, erros: obj?.erros || [], tributos: obj?.tribCalc || null, ...zeros() };
+      return comIcmsIss({ ...it, estado, erros: obj?.erros || [], tributos: obj?.tribCalc || null, ...zeros() });
     }
     const valores = regular ? lerItemRegular(obj) : lerItemSimples(obj);
-    return { ...it, estado, erros: null, tributos: obj.tribCalc, ...valores };
+    return comIcmsIss({ ...it, estado, erros: null, tributos: obj.tribCalc, ...valores });
   });
 
   const soma = (campo) => arred2(itens.reduce((acc, it) => acc + num(it[campo], 0), 0));
   const totais = {
     valorBruto: soma('valorBruto'),
+    valorItens: soma('valorItem'),
     desconto: soma('desconto'),
     outros: soma('outros'),
     baseCalculo: soma('baseCalculo'),
@@ -298,15 +325,28 @@ async function calcular(nota, id = crypto.randomUUID()) {
     itensCalculados: itens.length - comErro,
     itensComErro: comErro,
     oficial: r.corpo.total || null,
+    ...totaisIcmsIss(itens),
   };
-  totais.valorNota = arred2(totais.baseCalculo + totais.impostoSeletivo);
+  // ICMS e ISS são "por dentro": já estão no valor dos itens, não somam no valor da nota.
+  totais.valorNota = arred2(totais.valorItens + totais.impostoSeletivo);
   totais.cargaEfetiva = totais.baseCalculo > 0 ? arred2((totais.tributos / totais.baseCalculo) * 100) : 0;
+  totais.tributosComIcmsIss = arred2(totais.tributos + totais.icms + totais.iss);
+  totais.cargaTotal = totais.valorItens > 0 ? arred2((totais.tributosComIcmsIss / totais.valorItens) * 100) : 0;
 
   let situacao = 'CALCULADA';
   if (comErro === itens.length) situacao = 'FALHA';
   else if (comErro > 0) situacao = 'CALCULADA_COM_ERROS';
 
   return { situacao, itens, totais, requisicao, resposta: r.corpo, statusOficial: r.status, versoes, avisos };
+}
+
+function comIcmsIss(it) {
+  return { ...it, total_com_icms_iss: arred2(num(it.total_tributos, 0) + num(it.v_icms, 0) + num(it.v_iss, 0)) };
+}
+
+function totaisIcmsIss(itens) {
+  const soma = (campo) => arred2(itens.reduce((acc, it) => acc + num(it[campo], 0), 0));
+  return { icms: soma('v_icms'), iss: soma('v_iss'), exclusoesBase: soma('exclusoesBase') };
 }
 
 function zeros() {
