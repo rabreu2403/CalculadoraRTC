@@ -172,6 +172,8 @@
       <div class="parceiro-previa logo-site-previa"><img src="${esc(m.logoUrl)}" alt="Logo atual de ${esc(m.nome)}"></div>
       <label>Novo logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
       <label>URL principal <small>(aberta ao clicar no logo)</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || m.urlPadrao)}" placeholder="${esc(m.urlPadrao)}"></label>
+      <label>Tamanho do logo na página inicial <small>(%; 100 = tamanho atual, de 50 a 200)</small>
+        <input name="tamanho" type="number" min="50" max="200" step="5" value="${Number(m.tamanhoLogo) || 100}"></label>
       <label>Tema <select name="tema">
         ${[['auto', 'Automático (segue o aparelho do usuário)'], ['claro', 'Claro (light)'], ['escuro', 'Escuro (dark)']]
           .map(([v, t]) => `<option value="${v}"${m.tema === v ? ' selected' : ''}>${t}</option>`).join('')}
@@ -204,7 +206,7 @@
     const f = ev.target;
     const arq = f.logo.files[0];
     if (arq && arq.size > MAX_LOGO) return avisoMarca(f, 'O logo pode ter até 1 MB.', 'erro');
-    const corpo = { url: f.url.value.trim(), tema: f.tema.value };
+    const corpo = { url: f.url.value.trim(), tema: f.tema.value, tamanhoLogo: Number(f.tamanho.value) };
     const botao = f.querySelector('[type=submit]');
     botao.disabled = true;
     try {

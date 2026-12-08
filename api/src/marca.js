@@ -135,13 +135,25 @@ const TEMA_HTML = { claro: 'light', escuro: 'dark' };
 function definirTema(id, tema) { TEMAS[id] = TEMA_HTML[tema] ? tema : 'auto'; }
 const temaDe = (id = idMarca()) => TEMAS[id] || 'auto';
 
-/** Mantém os trechos da marca pedida e tira os da outra, e aplica o tema da versão. */
+// Tamanho do logo na página inicial, em % do padrão (100 = tamanho atual). Também vem da aba Configuração.
+const TAMANHO_MIN = 50;
+const TAMANHO_MAX = 200;
+const TAMANHOS = {};
+function definirTamanhoLogo(id, valor) {
+  const n = Math.round(Number(valor));
+  TAMANHOS[id] = Number.isFinite(n) && n >= TAMANHO_MIN && n <= TAMANHO_MAX ? n : 100;
+}
+const tamanhoLogoDe = (id = idMarca()) => TAMANHOS[id] || 100;
+
+/** Mantém os trechos da marca pedida e tira os da outra, e aplica o tema e o tamanho do logo da versão. */
 function aplicarMarca(html, id = idMarca()) {
   const tema = TEMA_HTML[temaDe(id)];
+  const tamanho = tamanhoLogoDe(id);
+  const extra = (tema ? ` data-theme="${tema}"` : '') + (tamanho !== 100 ? ` style="--logo-escala:${tamanho / 100}"` : '');
   return String(html)
     .replace(/<!--se:([a-z0-9,]+)-->([\s\S]*?)<!--\/se-->/g, (_, quem, trecho) => (quem.split(',').includes(id) ? trecho : ''))
     .replace(/\{\{MARCA\}\}/g, id)
-    .replace(/<html(?![^>]*data-theme)([^>]*)>/i, (tag, resto) => (tema ? `<html${resto} data-theme="${tema}">` : tag));
+    .replace(/<html(?![^>]*data-theme)([^>]*)>/i, (tag, resto) => (extra ? `<html${resto}${extra}>` : tag));
 }
 
 // Relê o HTML quando o arquivo muda (ex.: depois do npm run atualizar), sem precisar reiniciar.
@@ -179,4 +191,4 @@ function paginas(req, res, next) {
   return res.set('Cache-Control', 'no-cache').type('html').send(pagina(arquivo));
 }
 
-module.exports = { definirTema, temaDe, ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };
+module.exports = { definirTema, temaDe, definirTamanhoLogo, tamanhoLogoDe, TAMANHO_MIN, TAMANHO_MAX, ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };
