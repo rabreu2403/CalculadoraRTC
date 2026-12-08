@@ -145,15 +145,31 @@ function definirTamanhoLogo(id, valor) {
 }
 const tamanhoLogoDe = (id = idMarca()) => TAMANHOS[id] || 100;
 
+// Há logo próprio para a versão escura? Sem ele, o mesmo logo vale para claro e escuro.
+const LOGO_ESCURO = {};
+function definirLogoEscuro(id, tem) { LOGO_ESCURO[id] = Boolean(tem); }
+const temLogoEscuro = (id = idMarca()) => Boolean(LOGO_ESCURO[id]);
+
+// Troca o logo do site pelo da versão escura: fixo no tema escuro; no automático, só quando o aparelho está escuro.
+function logoPorTema(html, tema) {
+  if (tema === 'light') return html;
+  if (tema === 'dark') return html.replace(/(<img\b[^>]*\bsrc=")\/marca\/logo"/g, '$1/marca/logo/escuro"');
+  return html.replace(/<img\b[^>]*\bsrc="\/marca\/logo"[^>]*>/g,
+    (img) => `<picture class="logo-tema"><source media="(prefers-color-scheme: dark)" srcset="/marca/logo/escuro">${img}</picture>`);
+}
+
 /** Mantém os trechos da marca pedida e tira os da outra, e aplica o tema e o tamanho do logo da versão. */
 function aplicarMarca(html, id = idMarca()) {
   const tema = TEMA_HTML[temaDe(id)];
   const tamanho = tamanhoLogoDe(id);
-  const extra = (tema ? ` data-theme="${tema}"` : '') + (tamanho !== 100 ? ` style="--logo-escala:${tamanho / 100}"` : '');
-  return String(html)
+  const escuro = temLogoEscuro(id) && tema !== 'light';
+  const extra = (tema ? ` data-theme="${tema}"` : '') + (escuro ? ' data-logo-escuro' : '')
+    + (tamanho !== 100 ? ` style="--logo-escala:${tamanho / 100}"` : '');
+  const saida = String(html)
     .replace(/<!--se:([a-z0-9,]+)-->([\s\S]*?)<!--\/se-->/g, (_, quem, trecho) => (quem.split(',').includes(id) ? trecho : ''))
     .replace(/\{\{MARCA\}\}/g, id)
     .replace(/<html(?![^>]*data-theme)([^>]*)>/i, (tag, resto) => (extra ? `<html${resto}${extra}>` : tag));
+  return escuro ? logoPorTema(saida, tema) : saida;
 }
 
 // Relê o HTML quando o arquivo muda (ex.: depois do npm run atualizar), sem precisar reiniciar.
@@ -191,4 +207,4 @@ function paginas(req, res, next) {
   return res.set('Cache-Control', 'no-cache').type('html').send(pagina(arquivo));
 }
 
-module.exports = { definirTema, temaDe, definirTamanhoLogo, tamanhoLogoDe, TAMANHO_MIN, TAMANHO_MAX, ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };
+module.exports = { definirLogoEscuro, temLogoEscuro, definirTema, temaDe, definirTamanhoLogo, tamanhoLogoDe, TAMANHO_MIN, TAMANHO_MAX, ARQUIVO_DA_MARCA, MARCAS, idMarca, lerMarca, marcaDoHost, porEndereco, comMarca, enderecoPublico, marca, aplicarMarca, modelo, pagina, paginas };

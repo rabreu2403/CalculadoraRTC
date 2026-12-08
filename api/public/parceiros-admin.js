@@ -169,8 +169,14 @@
     $('#logos-site').innerHTML = marcas.map((m) => `<form class="logo-site" data-marca="${esc(m.id)}" autocomplete="off">
       <div class="logo-site-cab"><strong>${esc(m.nome)}</strong> <small>chamado por ${esc(m.endereco)}</small>
         <span class="selo ${m.personalizado ? 'ok' : ''}">${m.personalizado ? 'Logo enviado por você' : 'Logo da marca'}</span></div>
-      <div class="parceiro-previa logo-site-previa"><img src="${esc(m.logoUrl)}" alt="Logo atual de ${esc(m.nome)}"></div>
-      <label>Novo logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+      <div class="logo-site-versoes">
+        <div><small>Versão clara (light)</small>
+          <div class="parceiro-previa logo-site-previa" data-previa="logo"><img src="${esc(m.logoUrl)}" alt="Logo da versão clara de ${esc(m.nome)}"></div></div>
+        <div><small>Versão escura (dark) ${m.logoEscuro ? '' : '· usa o mesmo logo'}</small>
+          <div class="parceiro-previa logo-site-previa logo-previa-escura" data-previa="logoEscuro"><img src="${esc(m.logoEscuro ? m.logoEscuroUrl : m.logoUrl)}" alt="Logo da versão escura de ${esc(m.nome)}"></div></div>
+      </div>
+      <label>Novo logo da versão clara <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
+      <label>Logo da versão escura <small>(opcional; sem ele, o logo acima vale para as duas)</small> <input name="logoEscuro" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
       <label>URL principal <small>(aberta ao clicar no logo)</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || m.urlPadrao)}" placeholder="${esc(m.urlPadrao)}"></label>
       <label>Tamanho do logo na página inicial <small>(%; 100 = tamanho atual, de 50 a 200)</small>
         <input name="tamanho" type="number" min="50" max="200" step="5" value="${Number(m.tamanhoLogo) || 100}"></label>
@@ -182,7 +188,8 @@
         · aceito por ${m.termo.aceites} ${m.termo.aceites === 1 ? 'usuário' : 'usuários'}</span>
         <a href="${esc(m.termo.url)}" target="_blank" rel="noopener">Ver o termo</a></div>
       <div class="acoes"><button type="submit">Salvar</button>
-        ${m.personalizado ? '<button type="button" class="sec" data-padrao>Voltar ao logo padrão</button>' : ''}</div>
+        ${m.personalizado ? '<button type="button" class="sec" data-padrao>Voltar ao logo padrão</button>' : ''}
+        ${m.logoEscuro ? '<button type="button" class="sec" data-sem-escuro>Tirar o logo escuro</button>' : ''}</div>
       <p class="mensagem" role="status"></p>
     </form>`).join('');
   }
@@ -196,21 +203,23 @@
   const avisoMarca = (f, t, tipo) => { const m = f.querySelector('.mensagem'); m.textContent = t || ''; m.className = `mensagem ${tipo || ''}`; };
 
   $('#logos-site').addEventListener('change', (ev) => {
-    if (ev.target.name !== 'logo') return;
+    if (!['logo', 'logoEscuro'].includes(ev.target.name)) return;
     const arq = ev.target.files[0];
-    if (arq) ev.target.form.querySelector('.logo-site-previa img').src = URL.createObjectURL(arq);
+    if (arq) ev.target.form.querySelector(`[data-previa="${ev.target.name}"] img`).src = URL.createObjectURL(arq);
   });
 
   $('#logos-site').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const f = ev.target;
     const arq = f.logo.files[0];
-    if (arq && arq.size > MAX_LOGO) return avisoMarca(f, 'O logo pode ter até 1 MB.', 'erro');
+    const arqEscuro = f.logoEscuro.files[0];
+    if ((arq && arq.size > MAX_LOGO) || (arqEscuro && arqEscuro.size > MAX_LOGO)) return avisoMarca(f, 'O logo pode ter até 1 MB.', 'erro');
     const corpo = { url: f.url.value.trim(), tema: f.tema.value, tamanhoLogo: Number(f.tamanho.value) };
     const botao = f.querySelector('[type=submit]');
     botao.disabled = true;
     try {
       if (arq) corpo.logo = { tipo: arq.type, base64: await lerArquivo(arq) };
+      if (arqEscuro) corpo.logoEscuro = { tipo: arqEscuro.type, base64: await lerArquivo(arqEscuro) };
       await chamar(`/api/admin/marcas/${f.dataset.marca}`, { method: 'PUT', body: JSON.stringify(corpo) });
       await carregarMarcas();
       avisoMarca($(`#logos-site [data-marca="${f.dataset.marca}"]`), 'Salvo. Já vale para quem abrir o site.', 'ok');
@@ -218,14 +227,16 @@
   });
 
   $('#logos-site').addEventListener('click', async (ev) => {
-    const b = ev.target.closest('[data-padrao]');
+    const b = ev.target.closest('[data-padrao], [data-sem-escuro]');
     if (!b) return;
     const f = b.form;
+    const semEscuro = b.hasAttribute('data-sem-escuro');
     b.disabled = true;
     try {
-      await chamar(`/api/admin/marcas/${f.dataset.marca}`, { method: 'PUT', body: JSON.stringify({ logo: null }) });
+      await chamar(`/api/admin/marcas/${f.dataset.marca}`, { method: 'PUT', body: JSON.stringify(semEscuro ? { logoEscuro: null } : { logo: null }) });
       await carregarMarcas();
-      avisoMarca($(`#logos-site [data-marca="${f.dataset.marca}"]`), 'Voltou ao logo padrão.', 'ok');
+      avisoMarca($(`#logos-site [data-marca="${f.dataset.marca}"]`),
+        semEscuro ? 'Logo escuro retirado: o logo normal vale para as duas versões.' : 'Voltou ao logo padrão.', 'ok');
     } catch (e) { avisoMarca(f, e.message, 'erro'); b.disabled = false; }
   });
 

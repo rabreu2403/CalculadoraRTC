@@ -99,6 +99,10 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background
 .servico .col-cod::after { content: ""; }
 /* Marca Blend IT: o logo tem texto escuro, então fica sobre fundo claro também no tema escuro */
 .logo-fundo { display: inline-flex; align-items: center; background: #fff; border-radius: 6px; padding: 4px 8px; }
+/* Logo da versão escura (aba Configuração): <picture> não muda o layout e o logo fica sem o fundo branco. */
+picture.logo-tema { display: contents; }
+:root[data-logo-escuro][data-theme="dark"] .logo-fundo { background: transparent; }
+@media (prefers-color-scheme: dark) { :root[data-logo-escuro]:not([data-theme]) .logo-fundo { background: transparent; } }
 .logo-fundo img { display: block; height: 28px; width: auto; max-width: 260px; object-fit: contain; }
 .conta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--suave); }
 .conta button { padding: 5px 10px; }
@@ -242,5 +246,10 @@ label.em-linha { flex-direction: row; align-items: center; gap: 6px; }
 .logo-site-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .logo-site-cab small { color: #5b6b7b; }
 .logo-site-termo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; padding: 8px 10px; background: var(--realce); border-radius: 8px; }
+.logo-site-versoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.logo-site-versoes small { color: var(--suave); }
+.logo-site-versoes .parceiro-previa { margin-top: 4px; padding: 8px; border-radius: 8px; background: #fff; border: 1px solid var(--borda); }
+.logo-site-versoes .logo-previa-escura { background: #12161c; border-color: #2e3743; }
+.logo-site-versoes .parceiro-previa img { background: transparent; }
 .logo-site-previa img { max-height: 56px; max-width: 260px; }
 .parceiro-previa img, .parceiro-logo img { display: block; max-height: 48px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; }
