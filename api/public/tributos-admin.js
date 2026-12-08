@@ -72,6 +72,7 @@
     formR.id.value = '';
     formR.ativo.checked = true;
     $t('#referencia-salvar').textContent = 'Cadastrar decisão';
+    $t('#referencia-titulo').textContent = 'Cadastrar decisão';
     $t('#referencia-cancelar').hidden = true;
   }
 
@@ -81,12 +82,13 @@
       <td>${escT(r.decisao)}${r.observacao ? `<div class="memoria">${escT(r.observacao)}</div>` : ''}</td>
       <td>${dataBr(r.dataDecisao)}</td>
       <td>${dataBr(r.vigenciaInicio)}${r.vigenciaFim ? ` a ${dataBr(r.vigenciaFim)}` : ' em diante'}</td>
+      <td>${r.testeInicio ? `${dataBr(r.testeInicio)}${r.testeFim ? ` a ${dataBr(r.testeFim)}` : ' em diante'}` : '—'}</td>
       <td class="v">${pctR(r.cbsReferencia)}</td><td class="v">${pctR(r.cbs)}</td>
       <td class="v">${pctR(r.ibsUf)}</td><td class="v">${pctR(r.ibsMun)}</td>
       <td>${r.ativo ? '<span class="selo ok">ativa</span>' : '<span class="selo">inativa</span>'}</td>
       <td class="links"><a href="#" data-editar="${escT(r.id)}">editar</a>
         <a href="#" data-alternar="${escT(r.id)}">${r.ativo ? 'inativar' : 'ativar'}</a></td>
-    </tr>`).join('') || '<tr><td colspan="9" class="ajuda">Nenhuma decisão cadastrada.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="10" class="ajuda">Nenhuma decisão cadastrada.</td></tr>';
   }
 
   async function carregarReferencias() {
@@ -105,7 +107,8 @@
     const f = formR;
     const corpo = {
       decisao: f.decisao.value, dataDecisao: f.dataDecisao.value || null, vigenciaInicio: f.vigenciaInicio.value,
-      vigenciaFim: f.vigenciaFim.value || null, cbsReferencia: f.cbsReferencia.value, cbs: f.cbs.value, ibsUf: f.ibsUf.value,
+      vigenciaFim: f.vigenciaFim.value || null, testeInicio: f.testeInicio.value || null, testeFim: f.testeFim.value || null,
+      cbsReferencia: f.cbsReferencia.value, cbs: f.cbs.value, ibsUf: f.ibsUf.value,
       ibsMun: f.ibsMun.value, observacao: f.observacao.value, ativo: f.ativo.checked,
     };
     try {
@@ -122,11 +125,12 @@
     if (!r) return;
     ev.preventDefault();
     if (a.dataset.editar) {
-      for (const k of ['id', 'decisao', 'dataDecisao', 'vigenciaInicio', 'vigenciaFim', 'cbsReferencia', 'cbs', 'ibsUf', 'ibsMun', 'observacao']) {
+      for (const k of ['id', 'decisao', 'dataDecisao', 'vigenciaInicio', 'vigenciaFim', 'testeInicio', 'testeFim', 'cbsReferencia', 'cbs', 'ibsUf', 'ibsMun', 'observacao']) {
         formR[k].value = r[k] ?? '';
       }
       formR.ativo.checked = r.ativo;
       $t('#referencia-salvar').textContent = 'Salvar alterações';
+      $t('#referencia-titulo').textContent = `Editar decisão: ${r.decisao}`;
       $t('#referencia-cancelar').hidden = false;
       formR.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {

@@ -149,3 +149,23 @@ test('nota de 2027 sem alíquotas usa a decisão cadastrada; a informada continu
   }
   assert.throws(() => normalizarNota({ ...material, dataFatoGerador: '2027-03-10' }), (e) => e.erros.some((x) => x.campo === 'aliquotas.cbs'));
 });
+
+test('vigência de teste: nota de 2026 usa a decisão e a calculadora recebe a data de início da vigência', () => {
+  const { montarRequisicaoRegular } = require('../src/simulacao');
+  transicao.definirReferencias([{ ...tcu, testeInicio: '2026-12-01', testeFim: '2026-12-31' }]);
+  try {
+    const n = normalizarNota({ ...material, dataFatoGerador: '2026-12-10' });
+    assert.deepStrictEqual([n.aliquotas.cbs, n.aliquotas.ibsUf, n.aliquotas.ibsMun, n.aliquotas.teste], [11.2, 0.05, 0.05, true]);
+    assert.strictEqual(n.dataFatoGerador, '2026-12-10T12:00:00-03:00'); // a nota mantém a data
+    const req = montarRequisicaoRegular(n, 'x');
+    assert.strictEqual(req.dhFatoGerador, '2027-01-01T12:00:00-03:00');
+    assert.deepStrictEqual(req.itens[0].aliquotasNominais, { cbs: 11.2, ibsEstadual: 0.05, ibsMunicipal: 0.05 });
+    // fora do período de teste, 2026 segue com as oficiais (sem alíquotas nominais)
+    const fora = normalizarNota({ ...material, dataFatoGerador: '2026-11-30' });
+    assert.strictEqual(montarRequisicaoRegular(fora, 'x').itens[0].aliquotasNominais, undefined);
+  } finally {
+    transicao.definirReferencias([]);
+  }
+  assert.throws(() => transicao.normalizarReferencia({ ...tcu, testeInicio: '2027-02-01' }), /antes da vigência/);
+  assert.throws(() => transicao.normalizarReferencia({ ...tcu, testeInicio: '2026-12-10', testeFim: '2026-12-01' }), /antes do início/);
+});

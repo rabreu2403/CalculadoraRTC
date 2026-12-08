@@ -259,7 +259,8 @@ async function atualizarAliquotas() {
   bloco.classList.toggle('oculto', !regular);
   let ref = {};
   try { ref = await api(`/api/catalogos/aliquotas?data=${data}&codigoUf=${uf}&codigoMunicipio=${form.municipio.value}`); } catch { /* sem dados */ }
-  const editavel = ano >= 2027;
+  const emTeste = !!ref.referencia?.emTeste; // vigência de teste da decisão (notas antes de 2027)
+  const editavel = ano >= 2027 || emTeste;
   delete form.cbs.dataset.decisao;
   for (const n of ['cbs', 'ibsUf', 'ibsMun']) form[n].disabled = !editavel;
   if (!editavel) {
@@ -270,8 +271,9 @@ async function atualizarAliquotas() {
     if (form.cbs.dataset.auto !== 'nao') { form.cbs.value = r.cbs; form.ibsUf.value = r.ibsUf; form.ibsMun.value = r.ibsMun; }
     form.cbs.dataset.decisao = r.decisao;
     const dataBr = r.dataDecisao ? ` de ${r.dataDecisao.split('-').reverse().join('/')}` : '';
-    $('#aliq-origem').textContent = `de referência: ${r.decisao}${dataBr}`
-      + `${r.cbsReferencia !== null && r.cbsReferencia !== undefined ? ` · CBS de referência ${pct(r.cbsReferencia)}, efetiva ${pct(r.cbs)}` : ''} (editáveis)`;
+    $('#aliq-origem').textContent = `${emTeste ? 'em teste: ' : 'de referência: '}${r.decisao}${dataBr}`
+      + `${r.cbsReferencia !== null && r.cbsReferencia !== undefined ? ` · CBS de referência ${pct(r.cbsReferencia)}, efetiva ${pct(r.cbs)}` : ''} (editáveis)`
+      + `${emTeste ? ` · a calculadora oficial calcula com a data ${r.vigenciaInicio.split('-').reverse().join('/')}` : ''}`;
   } else if (ref.oficiais) {
     form.cbs.value = ref.cbs; form.ibsUf.value = ref.ibsUf ?? ''; form.ibsMun.value = ref.ibsMun ?? '';
     $('#aliq-origem').textContent = 'de referência oficiais para a data (editáveis)';

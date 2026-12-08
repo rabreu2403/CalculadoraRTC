@@ -71,7 +71,7 @@ table.itens .cod { width: 105px; } table.itens .cct { width: 90px; } table.itens
 table.itens .n { width: 92px; text-align: right; } table.itens .un { width: 52px; }
 table.itens .aliq { width: 70px; } table.itens .base-auto { white-space: nowrap; text-align: right; }
 .grade-ufs { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
-.form-tributos h3 { margin: 16px 0 8px; font-size: 14px; } .form-tributos .acoes { margin-top: 14px; }
+.form-tributos h3, #aba-configuracao h3 { margin: 16px 0 8px; font-size: 14px; } .form-tributos .acoes { margin-top: 14px; }
 td.num, td.base { white-space: nowrap; padding-top: 11px; }
 td.base { text-align: right; font-variant-numeric: tabular-nums; }
 .remover { background: transparent; border: 0; color: var(--suave); padding: 6px; }
