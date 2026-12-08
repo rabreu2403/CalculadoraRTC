@@ -398,7 +398,9 @@ app.get('/api/catalogos/aliquotas', rota(async (req, res) => {
     req.query.codigoMunicipio ? oficiais.dadosAbertos(`/aliquota-municipio?codigoMunicipio=${encodeURIComponent(req.query.codigoMunicipio)}&data=${encodeURIComponent(data)}`) : null,
   ]);
   const ler = (r) => (r && r.status === 200 ? r.corpo.aliquotaReferencia ?? null : null);
-  res.json({ data, cbs: ler(uniao), ibsUf: ler(uf), ibsMun: ler(mun), oficiais: ler(uniao) !== null });
+  // referencia: decisão cadastrada na aba Configuração (ex.: TCU) que vale na data, se houver
+  res.json({ data, cbs: ler(uniao), ibsUf: ler(uf), ibsMun: ler(mun), oficiais: ler(uniao) !== null,
+    referencia: configTributos.referenciaDaData(data) });
 }));
 app.get('/api/catalogos/atividades-simples', repassar((req) =>
   oficiais.atividadesSimples(`?data=${encodeURIComponent(req.query.data || hoje())}`)));

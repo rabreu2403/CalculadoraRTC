@@ -260,10 +260,18 @@ async function atualizarAliquotas() {
   let ref = {};
   try { ref = await api(`/api/catalogos/aliquotas?data=${data}&codigoUf=${uf}&codigoMunicipio=${form.municipio.value}`); } catch { /* sem dados */ }
   const editavel = ano >= 2027;
+  delete form.cbs.dataset.decisao;
   for (const n of ['cbs', 'ibsUf', 'ibsMun']) form[n].disabled = !editavel;
   if (!editavel) {
     form.cbs.value = ref.cbs ?? 0.9; form.ibsUf.value = ref.ibsUf ?? 0.1; form.ibsMun.value = ref.ibsMun ?? 0;
     $('#aliq-origem').textContent = 'oficiais de 2026 (aplicadas pela calculadora)';
+  } else if (ref.referencia) {
+    const r = ref.referencia;
+    if (form.cbs.dataset.auto !== 'nao') { form.cbs.value = r.cbs; form.ibsUf.value = r.ibsUf; form.ibsMun.value = r.ibsMun; }
+    form.cbs.dataset.decisao = r.decisao;
+    const dataBr = r.dataDecisao ? ` de ${r.dataDecisao.split('-').reverse().join('/')}` : '';
+    $('#aliq-origem').textContent = `de referência: ${r.decisao}${dataBr}`
+      + `${r.cbsReferencia !== null && r.cbsReferencia !== undefined ? ` · CBS de referência ${pct(r.cbsReferencia)}, efetiva ${pct(r.cbs)}` : ''} (editáveis)`;
   } else if (ref.oficiais) {
     form.cbs.value = ref.cbs; form.ibsUf.value = ref.ibsUf ?? ''; form.ibsMun.value = ref.ibsMun ?? '';
     $('#aliq-origem').textContent = 'de referência oficiais para a data (editáveis)';
@@ -412,7 +420,9 @@ function montarNota() {
     municipio: Number(form.municipio.value),
     emitente: { [emitDoc.length === 11 ? 'cpf' : 'cnpj']: emitDoc || undefined, nome: form.emitNome.value || undefined },
     destinatario: { cpfCnpj: doc(form.destDoc.value) || undefined, nome: form.destNome.value || undefined },
-    aliquotas: { cbs: form.cbs.value, ibsUf: form.ibsUf.value, ibsMun: form.ibsMun.value },
+    aliquotas: { cbs: form.cbs.value, ibsUf: form.ibsUf.value, ibsMun: form.ibsMun.value,
+      // alíquotas ainda as da decisão cadastrada: o aviso do resultado cita a decisão
+      decisao: form.cbs.dataset.auto !== 'nao' ? form.cbs.dataset.decisao : undefined },
     simples: { cAtivSN: form.cAtivSN.value, crt: form.crt.value, pCBSSN: form.pCBSSN.value, pIBSSN: form.pIBSSN.value },
     baseIbsCbs: regraBaseTela(),
     observacoes: form.observacoes.value || undefined,
