@@ -119,10 +119,60 @@ function normalizarPadroes(entrada) {
   return { baseIbsCbs: regra, issPadrao, icmsPorUf };
 }
 
+// ---------------------------------------------------------------- Alíquotas de referência por decisão (TCU etc.)
+
+let referencias = []; // só as ativas, como vêm de config-tributos.js
+
+const dataIso = (v) => {
+  if (!v) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const s = String(v).trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
+};
+
+/** Valida o cadastro de uma decisão. Lança Error com a mensagem do problema. */
+function normalizarReferencia(entrada) {
+  const e = entrada && typeof entrada === 'object' ? entrada : {};
+  const decisao = String(e.decisao || '').trim().slice(0, 200);
+  if (!decisao) throw new Error('Informe a decisão (ex.: TCU - acórdão ou processo).');
+  const dataDecisao = e.dataDecisao ? dataIso(e.dataDecisao) : null;
+  if (e.dataDecisao && !dataDecisao) throw new Error('Data da decisão inválida.');
+  const vigenciaInicio = dataIso(e.vigenciaInicio);
+  if (!vigenciaInicio) throw new Error('Informe a partir de quando a alíquota vale (início da vigência).');
+  const vigenciaFim = e.vigenciaFim ? dataIso(e.vigenciaFim) : null;
+  if (e.vigenciaFim && !vigenciaFim) throw new Error('Fim da vigência inválido.');
+  if (vigenciaFim && vigenciaFim < vigenciaInicio) throw new Error('O fim da vigência é antes do início.');
+  const r = { decisao, dataDecisao, vigenciaInicio, vigenciaFim };
+  for (const [campo, nome] of [['cbs', 'efetiva da CBS'], ['ibsUf', 'IBS estadual'], ['ibsMun', 'IBS municipal']]) {
+    const v = numero(e[campo]);
+    if (!percentualValido(v)) throw new Error(`Alíquota ${nome}: informe um percentual entre 0 e 100.`);
+    r[campo] = v;
+  }
+  const ref = numero(e.cbsReferencia);
+  if (ref !== null && !percentualValido(ref)) throw new Error('Alíquota de referência da CBS: informe um percentual entre 0 e 100.');
+  r.cbsReferencia = ref;
+  r.observacao = e.observacao ? String(e.observacao).trim().slice(0, 500) : null;
+  r.ativo = booleano(e.ativo, true);
+  return r;
+}
+
+function referenciasAtivas() { return referencias; }
+function definirReferencias(lista) { referencias = Array.isArray(lista) ? lista.filter((r) => r.ativo !== false) : []; }
+
+/** Decisão ativa que vale na data (AAAA-MM-DD...): a de início de vigência mais recente; null se nenhuma. */
+function referenciaPara(data, lista = referencias) {
+  const d = dataIso(data);
+  if (!d) return null;
+  return lista
+    .filter((r) => r.ativo !== false && dataIso(r.vigenciaInicio) <= d && (!r.vigenciaFim || dataIso(r.vigenciaFim) >= d))
+    .sort((a, b) => (dataIso(b.vigenciaInicio).localeCompare(dataIso(a.vigenciaInicio)))
+      || String(b.dataDecisao || '').localeCompare(String(a.dataDecisao || '')))[0] || null;
+}
+
 function definirPadroes(p) { padroesAtuais = p ? normalizarPadroes(p) : PADROES_FABRICA; }
 function padroes() { return padroesAtuais; }
 
 module.exports = {
   UFS, ICMS_UF_2026, PADROES_FABRICA, fatorTransicao, lerRegraBase, aliquotaPadrao, calcularItem,
-  normalizarPadroes, definirPadroes, padroes,
+  normalizarPadroes, definirPadroes, padroes, normalizarReferencia, definirReferencias, referenciaPara, referenciasAtivas,
 };

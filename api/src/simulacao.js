@@ -65,8 +65,19 @@ function normalizarNota(entrada) {
   // Alíquotas nominais (regime regular). Em 2026 a calculadora usa as oficiais e proíbe informar.
   const a = e.aliquotas || {};
   const aliquotas = { cbs: num(a.cbs, null), ibsUf: num(a.ibsUf, null), ibsMun: num(a.ibsMun, null) };
+  if (a.decisao) aliquotas.decisao = String(a.decisao).slice(0, 200); // a tela informa de qual decisão vieram
+  // A partir de 2027, alíquota não informada vem da decisão cadastrada na aba Configuração (ex.: TCU).
+  let referencia = null;
+  if (regime === 'regular' && ano >= 2027 && Object.values(aliquotas).some((v) => v === null)) {
+    referencia = transicao.referenciaPara(dataFatoGerador);
+    if (referencia) {
+      for (const k of ['cbs', 'ibsUf', 'ibsMun']) if (aliquotas[k] === null) aliquotas[k] = Number(referencia[k]);
+      aliquotas.decisao = referencia.decisao;
+    }
+  }
   if (regime === 'regular' && ano >= 2027) {
-    for (const [k, v] of Object.entries(aliquotas)) {
+    for (const k of ['cbs', 'ibsUf', 'ibsMun']) {
+      const v = aliquotas[k];
       if (v === null || Number.isNaN(v) || v < 0) {
         erros.push({ campo: `aliquotas.${k}`, mensagem: 'A partir de 2027 a calculadora exige as alíquotas nominais (em %).' });
       }
@@ -278,7 +289,9 @@ async function calcular(nota, id = crypto.randomUUID()) {
   };
   const avisos = [];
   if (r.cabecalhos['x-warning-dados-simulados']) {
-    avisos.push('Cálculo com alíquotas informadas por você (CALCULO_SIMULADO): ainda não há alíquotas de referência oficiais para essa data.');
+    avisos.push(nota.aliquotas?.decisao
+      ? `Cálculo com as alíquotas da decisão "${nota.aliquotas.decisao}" (CALCULO_SIMULADO): a calculadora oficial ainda não tem a tabela de referência dessa data.`
+      : 'Cálculo com alíquotas informadas por você (CALCULO_SIMULADO): ainda não há alíquotas de referência oficiais para essa data.');
   }
 
   // Erro na operação inteira (ex.: HTTP 422 com "errors" no nível da operação)

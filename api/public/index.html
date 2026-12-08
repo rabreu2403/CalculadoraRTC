@@ -321,6 +321,39 @@
         <p class="mensagem" id="tributos-msg" role="status"></p>
       </form>
     </div>
+    <div class="cartao">
+      <div class="titulo-linha">
+        <h2>Alíquotas de referência CBS/IBS <small>por decisão (ex.: TCU)</small></h2>
+      </div>
+      <p class="ajuda">A partir de 2027 a nota começa com as alíquotas da decisão <strong>ativa</strong> que vale na data do fato gerador
+        (a de início de vigência mais recente). A alíquota efetiva da CBS é a usada no cálculo; a de referência fica registrada.
+        Não há exclusão: para tirar uma decisão do cálculo, deixe-a inativa.</p>
+      <form id="referencia-form" class="form-tributos" autocomplete="off">
+        <input type="hidden" name="id">
+        <div class="grade">
+          <label class="largo">Decisão <input name="decisao" maxlength="200" required placeholder="TCU - Acórdão / processo"></label>
+          <label>Data da decisão <input name="dataDecisao" type="date"></label>
+          <label>Vale a partir de <input name="vigenciaInicio" type="date" required></label>
+          <label>Vale até <small>(opcional)</small> <input name="vigenciaFim" type="date"></label>
+          <label>CBS de referência (%) <input name="cbsReferencia" type="number" step="0.0001" min="0" max="100"></label>
+          <label>CBS efetiva (%) <input name="cbs" type="number" step="0.0001" min="0" max="100" required></label>
+          <label>IBS estadual (%) <input name="ibsUf" type="number" step="0.0001" min="0" max="100" required></label>
+          <label>IBS municipal (%) <input name="ibsMun" type="number" step="0.0001" min="0" max="100" required></label>
+          <label class="largo">Observação <input name="observacao" maxlength="500"></label>
+          <label class="marcar"><input name="ativo" type="checkbox" checked> Ativa</label>
+        </div>
+        <div class="acoes">
+          <button type="submit" id="referencia-salvar">Cadastrar decisão</button>
+          <button type="button" class="sec" id="referencia-cancelar" hidden>Cancelar edição</button>
+        </div>
+        <p class="mensagem" id="referencia-msg" role="status"></p>
+      </form>
+      <div class="tabela-rolagem"><table class="lista">
+        <thead><tr><th>Decisão</th><th>Data</th><th>Vigência</th><th class="direita">CBS ref.</th><th class="direita">CBS efetiva</th>
+          <th class="direita">IBS UF</th><th class="direita">IBS Mun</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="lista-referencias"></tbody>
+      </table></div>
+    </div>
   </section>
 
   <!-- ======================= AJUDA (dúvidas, sugestões e erros; ver ajuda.js) ======================= -->

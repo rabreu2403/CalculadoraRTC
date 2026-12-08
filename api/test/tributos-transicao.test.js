@@ -113,3 +113,39 @@ test('NFS-e leva o ISS, a base do IBS/CBS e volta igual na importação', () => 
   assert.strictEqual(entrada.itens[0].aliquotaIss, 5);
   assert.strictEqual(normalizarNota(entrada).itens[0].baseCalculo, 950);
 });
+
+// ---------------------------------------------------------------- Alíquotas de referência por decisão
+
+const tcu = { decisao: 'TCU 2026', dataDecisao: '2026-10-28', vigenciaInicio: '2027-01-01', cbsReferencia: 11.3, cbs: 11.2, ibsUf: 0.05, ibsMun: 0.05, ativo: true };
+
+test('a decisão vale a partir do início da vigência; a mais recente ganha; inativa não entra', () => {
+  const nova = { ...tcu, decisao: 'TCU 2028', vigenciaInicio: '2028-01-01', cbs: 11.5 };
+  assert.strictEqual(transicao.referenciaPara('2026-12-31', [tcu, nova]), null);
+  assert.strictEqual(transicao.referenciaPara('2027-06-10T12:00:00-03:00', [tcu, nova]).decisao, 'TCU 2026');
+  assert.strictEqual(transicao.referenciaPara('2028-02-01', [tcu, nova]).decisao, 'TCU 2028');
+  assert.strictEqual(transicao.referenciaPara('2028-02-01', [tcu, { ...nova, ativo: false }]).decisao, 'TCU 2026');
+  assert.strictEqual(transicao.referenciaPara('2028-02-01', [{ ...tcu, vigenciaFim: '2027-12-31' }]), null);
+});
+
+test('valida o cadastro da decisão', () => {
+  const r = transicao.normalizarReferencia({ ...tcu, cbs: '11,2' });
+  assert.strictEqual(r.cbs, 11.2);
+  assert.strictEqual(r.cbsReferencia, 11.3);
+  assert.throws(() => transicao.normalizarReferencia({ ...tcu, decisao: '' }), /decisão/);
+  assert.throws(() => transicao.normalizarReferencia({ ...tcu, vigenciaFim: '2026-01-01' }), /antes do início/);
+  assert.throws(() => transicao.normalizarReferencia({ ...tcu, ibsMun: '' }), /IBS municipal/);
+});
+
+test('nota de 2027 sem alíquotas usa a decisão cadastrada; a informada continua valendo', () => {
+  transicao.definirReferencias([tcu]);
+  try {
+    const n = normalizarNota({ ...material, dataFatoGerador: '2027-03-10' });
+    assert.deepStrictEqual([n.aliquotas.cbs, n.aliquotas.ibsUf, n.aliquotas.ibsMun], [11.2, 0.05, 0.05]);
+    assert.strictEqual(n.aliquotas.decisao, 'TCU 2026');
+    const m = normalizarNota({ ...material, dataFatoGerador: '2027-03-10', aliquotas: { cbs: 10, ibsUf: 1, ibsMun: 1 } });
+    assert.deepStrictEqual([m.aliquotas.cbs, m.aliquotas.ibsUf, m.aliquotas.ibsMun], [10, 1, 1]);
+  } finally {
+    transicao.definirReferencias([]);
+  }
+  assert.throws(() => normalizarNota({ ...material, dataFatoGerador: '2027-03-10' }), (e) => e.erros.some((x) => x.campo === 'aliquotas.cbs'));
+});
