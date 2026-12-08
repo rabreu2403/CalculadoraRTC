@@ -97,7 +97,7 @@
   background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); font-size: 28px; font-weight: 700; }
 
 /* Versão taxbraERP (Secret URL_OWNER) */
-.ini-topo .logo-taxbra img { height: 30px; }
+.ini-topo .logo-taxbra img { height: 50px; max-width: 220px; }
 .ini-marcas-par { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
 /* Carrossel das empresas parceiras: cada logo tem largura fixa, a faixa anda quando não cabe na tela */
@@ -123,4 +123,4 @@
 .ini-missao-rotulo { margin: 0 0 6px; font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .08em; }
 .ini-missao-texto { margin: 0; font-size: clamp(19px, 2.4vw, 24px); font-weight: 600; line-height: 1.35; color: var(--texto); }
 .ini-rodape-marca { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px !important; }
-.ini-rodape-marca img { height: 24px; width: auto; background: #fff; border-radius: 6px; padding: 4px 8px; }
+.ini-rodape-marca img { height: 36px; width: auto; background: #fff; border-radius: 6px; padding: 4px 8px; }

@@ -3,6 +3,7 @@
 // As ativas aparecem no carrossel da página inicial da versão taxbraERP. Não há exclusão, só inativar.
 (() => {
   const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '—');
   const MAX_LOGO = 1024 * 1024;
@@ -10,6 +11,7 @@
   if (!form) return;
   const msg = (t, tipo) => { const m = $('#parceiro-msg'); m.textContent = t || ''; m.className = `mensagem ${tipo || ''}`; };
   let lista = [];
+  let sugerido = null; // logo escolhido entre as sugestões do site
 
   async function chamar(caminho, opcoes = {}) {
     const r = await fetch(caminho, { ...opcoes, headers: opcoes.body ? { 'Content-Type': 'application/json' } : {} });
@@ -42,6 +44,7 @@
     form.id.value = '';
     form.ativo.checked = true;
     $('#parceiro-previa').hidden = true;
+    limparSugestoes();
     $('#parceiro-salvar').textContent = 'Cadastrar parceiro';
     $('#parceiro-cancelar').hidden = true;
   }
@@ -53,7 +56,51 @@
     leitor.readAsDataURL(arquivo);
   });
 
+  function limparSugestoes() {
+    sugerido = null;
+    const caixa = $('#parceiro-sugestoes');
+    caixa.hidden = true;
+    caixa.innerHTML = '';
+  }
+
+  const dataUrl = (s) => `data:${s.tipo};base64,${s.base64}`;
+  let sugestoes = [];
+
+  $('#parceiro-sugerir').addEventListener('click', async () => {
+    const site = form.url.value.trim();
+    if (!site) { msg('Informe o site da empresa e clique de novo em "Sugerir logo pelo site".', 'erro'); form.url.focus(); return; }
+    const botao = $('#parceiro-sugerir');
+    botao.disabled = true;
+    botao.textContent = 'Procurando no site...';
+    msg('');
+    limparSugestoes();
+    try {
+      const r = await chamar('/api/admin/parceiros/sugerir-logo', { method: 'POST', body: JSON.stringify({ url: site }) });
+      sugestoes = r.sugestoes;
+      const caixa = $('#parceiro-sugestoes');
+      caixa.innerHTML = `<p class="ajuda">Clique no logo que quer usar (ou envie o arquivo acima):</p>${sugestoes.map((s, i) => `
+        <button type="button" class="parceiro-sugestao" data-sugestao="${i}" title="${esc(s.origem)}"><img src="${dataUrl(s)}" alt="Sugestão ${i + 1}"></button>`).join('')}`;
+      caixa.hidden = false;
+    } catch (e) { msg(e.message, 'erro'); } finally {
+      botao.disabled = false;
+      botao.textContent = 'Sugerir logo pelo site';
+    }
+  });
+
+  $('#parceiro-sugestoes').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-sugestao]');
+    if (!b) return;
+    sugerido = sugestoes[Number(b.dataset.sugestao)];
+    $$('#parceiro-sugestoes [data-sugestao]').forEach((x) => x.classList.toggle('sel', x === b));
+    form.logo.value = '';
+    const previa = $('#parceiro-previa');
+    previa.querySelector('img').src = dataUrl(sugerido);
+    previa.hidden = false;
+    msg('Logo sugerido escolhido. Clique em salvar para gravar.');
+  });
+
   form.logo.addEventListener('change', () => {
+    if (form.logo.files[0]) { sugerido = null; $$('#parceiro-sugestoes [data-sugestao]').forEach((x) => x.classList.remove('sel')); }
     const arq = form.logo.files[0];
     const previa = $('#parceiro-previa');
     if (!arq) { previa.hidden = true; return; }
@@ -68,12 +115,13 @@
     const corpo = { nome: form.nome.value.trim(), url: form.url.value.trim(), ativo: form.ativo.checked };
     const arq = form.logo.files[0];
     if (corpo.nome.length < 2) return msg('Informe o nome da empresa parceira.', 'erro');
-    if (!id && !arq) return msg('Escolha o arquivo do logo.', 'erro');
+    if (!id && !arq && !sugerido) return msg('Escolha o arquivo do logo ou use "Sugerir logo pelo site".', 'erro');
     if (arq && arq.size > MAX_LOGO) return msg('O logo pode ter até 1 MB.', 'erro');
     const botao = $('#parceiro-salvar');
     botao.disabled = true;
     try {
       if (arq) corpo.logo = { tipo: arq.type, base64: await lerArquivo(arq) };
+      else if (sugerido) corpo.logo = { tipo: sugerido.tipo, base64: sugerido.base64 };
       await chamar(id ? `/api/admin/parceiros/${id}` : '/api/admin/parceiros', { method: id ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
       msg(id ? 'Parceiro atualizado.' : 'Parceiro cadastrado.', 'ok');
       limpar();
@@ -95,6 +143,7 @@
       form.url.value = p.url || '';
       form.ativo.checked = p.ativo;
       form.logo.value = '';
+      limparSugestoes();
       const previa = $('#parceiro-previa');
       previa.hidden = !p.logoUrl;
       if (p.logoUrl) previa.querySelector('img').src = p.logoUrl;
@@ -123,6 +172,10 @@
       <div class="parceiro-previa logo-site-previa"><img src="${esc(m.logoUrl)}" alt="Logo atual de ${esc(m.nome)}"></div>
       <label>Novo logo <small>(PNG, JPG, WEBP, GIF ou SVG, até 1 MB)</small> <input name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"></label>
       <label>URL principal <small>(aberta ao clicar no logo)</small> <input name="url" type="text" inputmode="url" maxlength="300" value="${esc(m.url || m.urlPadrao)}" placeholder="${esc(m.urlPadrao)}"></label>
+      <label>Tema <select name="tema">
+        ${[['auto', 'Automático (segue o aparelho do usuário)'], ['claro', 'Claro (light)'], ['escuro', 'Escuro (dark)']]
+          .map(([v, t]) => `<option value="${v}"${m.tema === v ? ' selected' : ''}>${t}</option>`).join('')}
+      </select></label>
       <div class="logo-site-termo"><span>Termo de uso: <strong>${esc(m.termo.nome)}</strong> · versão ${esc(m.termo.versao)}
         · aceito por ${m.termo.aceites} ${m.termo.aceites === 1 ? 'usuário' : 'usuários'}</span>
         <a href="${esc(m.termo.url)}" target="_blank" rel="noopener">Ver o termo</a></div>
@@ -151,7 +204,7 @@
     const f = ev.target;
     const arq = f.logo.files[0];
     if (arq && arq.size > MAX_LOGO) return avisoMarca(f, 'O logo pode ter até 1 MB.', 'erro');
-    const corpo = { url: f.url.value.trim() };
+    const corpo = { url: f.url.value.trim(), tema: f.tema.value };
     const botao = f.querySelector('[type=submit]');
     botao.disabled = true;
     try {

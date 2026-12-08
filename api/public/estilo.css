@@ -14,10 +14,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --fundo: #12161c; --cartao: #1b212a; --texto: #e5e9ef; --suave: #9aa5b4; --borda: #2e3743;
+  --fundo: #12161c; --cartao: #1b212a; --texto: #e5e9ef; --suave: #9aa5b4; --borda: #2e3743;
     --primaria: #5aa2f0; --primaria-escura: #3d8be0; --ok: #4cc283; --alerta: #e0a440; --erro: #f07167; --realce: #1f2d3d;
     color-scheme: dark;
   }
+}
+/* Tema escuro escolhido na aba Configuração (vale mesmo com o aparelho no modo claro). */
+:root[data-theme="dark"] {
+  --fundo: #12161c; --cartao: #1b212a; --texto: #e5e9ef; --suave: #9aa5b4; --borda: #2e3743;
+  --primaria: #5aa2f0; --primaria-escura: #3d8be0; --ok: #4cc283; --alerta: #e0a440; --erro: #f07167; --realce: #1f2d3d;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fundo); color: var(--texto); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -219,16 +225,22 @@ label.em-linha { flex-direction: row; align-items: center; gap: 6px; }
 .massa progress { width: 100%; height: 8px; }
 
 /* Versão taxbraERP (Secret URL_OWNER): logo com o símbolo e a frase, um pouco mais alto que o da Blend IT */
-.logo-fundo.logo-taxbra img { height: 24px; }
-.acesso-marca .logo-fundo.logo-taxbra img { height: 42px; }
+.logo-fundo.logo-taxbra img { height: 44px; max-width: 200px; }
+.acesso-marca .logo-fundo.logo-taxbra img { height: 56px; max-width: 240px; }
 
 /* Empresas parceiras (aba do administrador) */
 .parceiro-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; margin: 12px 0 18px; }
 .parceiro-form .acoes, .parceiro-form .mensagem { grid-column: 1 / -1; }
+.parceiro-sugestoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.parceiro-sugestoes .ajuda { width: 100%; margin: 0; }
+.parceiro-sugestao { background: #fff; border: 2px solid var(--borda); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.parceiro-sugestao:hover { border-color: var(--primaria); background: #fff; }
+.parceiro-sugestao.sel { border-color: var(--primaria); box-shadow: 0 0 0 3px var(--realce); }
+.parceiro-sugestao img { display: block; height: 48px; max-width: 180px; object-fit: contain; }
 .logos-site { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 12px; }
 .logo-site { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--borda, #dde3ea); border-radius: 10px; }
 .logo-site-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .logo-site-cab small { color: #5b6b7b; }
-.logo-site-termo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; padding: 8px 10px; background: #f4f6f9; border-radius: 8px; }
+.logo-site-termo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; padding: 8px 10px; background: var(--realce); border-radius: 8px; }
 .logo-site-previa img { max-height: 56px; max-width: 260px; }
 .parceiro-previa img, .parceiro-logo img { display: block; max-height: 48px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 6px; padding: 4px; }

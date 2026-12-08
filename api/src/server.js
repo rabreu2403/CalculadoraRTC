@@ -579,6 +579,7 @@ if (require.main === module) {
     .then(() => configTributos.carregar().catch((e) => console.warn('Padrões tributários: usando os de fábrica.', e.message)))
     .then(() => app.listen(config.porta, '0.0.0.0', () => {
       console.log(`Simulador NF ouvindo na porta ${config.porta}`);
+      logoMarca.iniciarTemas(); // tema claro/escuro de cada versão (aba Configuração)
       require('./limpeza').iniciarAgendador(); // apaga os dados de quem pediu, todo dia às 23h59 (Brasília)
     }))
     .catch((e) => { console.error('Falha ao preparar o banco:', e); process.exit(1); });

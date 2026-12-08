@@ -132,6 +132,11 @@ rotasAdmin.get('/:id(\\d+)/logo', rota(async (req, res) => {
   return enviarLogo(res, rows[0]);
 }));
 
+// "Sugerir logo": até 4 imagens achadas no site informado; o administrador escolhe uma (ou envia o arquivo).
+rotasAdmin.post('/sugerir-logo', rota(async (req, res) => {
+  res.json(await require('./sugerir-logo').sugerirLogos(req.body?.url));
+}));
+
 rotasAdmin.post('/', rota(async (req, res) => {
   const p = validar(req.body);
   const { rows } = await pool.query(
