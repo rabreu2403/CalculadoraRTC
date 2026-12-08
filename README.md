@@ -402,10 +402,18 @@ O PHP do DANFE de NF-e vem dos pacotes nix `php83` e `php83Packages.composer` de
 5. **Deploy → Reserved VM** (mínimo 2 GB de RAM; as duas calculadoras Java ficam sempre ligadas).
    O build e o comando de execução já estão no `.replit`.
 
-**Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar`. Ele baixa a `main`
-(só avança, e para se houver alterações locais que ainda não estão no GitHub), recompila apenas o que mudou, faz um backup do banco
-e só então prepara o banco. Os commits "Published your App" que o Replit cria ao publicar também não bloqueiam: eles ficam guardados num branch `replit-publicacoes-<data>` e a `main` volta a ser igual à do GitHub. Mudanças que o próprio Replit faz no `.replit` não bloqueiam a atualização: elas são mantidas
-(se o GitHub também mudar o `.replit`, vale a versão do GitHub e a sua fica em `.replit.antes-atualizar`). Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
+**Atualizar o Replit depois de um merge no GitHub:** no Shell, rode `npm run atualizar` (mesmo formato do LicitaOK).
+Em ordem, ele:
+
+1. faz um backup do banco em `.backups/` (se o backup falhar, para aqui e nada muda; `PULAR_BACKUP=1 npm run atualizar` força seguir);
+2. baixa as novidades do GitHub (`git fetch`);
+3. deixa o código igual à `main` do GitHub (`git reset --hard`). O que existia só aqui (commits "Published your App",
+   o `.replit` reescrito pelo Replit, arquivos alterados à mão) não se perde: fica no branch `antes-atualizar-<data>`
+   e um arquivo pode ser recuperado com `git checkout antes-atualizar-<data> -- <arquivo>`;
+4. reinstala as dependências da API e recompila só o que mudou (`replit/construir.sh`);
+5. prepara o banco (`npm run db:migrar`, que só acrescenta tabelas e colunas).
+
+Se um passo falhar, os seguintes não rodam. Depois, pare e clique em **Run** de novo; se a app estiver publicada, clique em **Redeploy**.
 
 **Primeira atualização com o DANFE (PHP):** o `.replit` passa a pedir o PHP, mas o Shell que já estava aberto
 ainda não o enxerga. Por isso o `npm run atualizar` avisa que o PHP será instalado no próximo Run. Basta parar e
