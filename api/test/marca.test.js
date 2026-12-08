@@ -159,6 +159,9 @@ test('cada requisição usa a marca, o termo e os links do domínio acessado', a
     assert.equal(lt.status, 200);
     assert.match(lt.tipo, /png/);
     assert.match(lb.tipo, /png/);
+    // Sem logo escuro cadastrado, a versão escura recebe o mesmo logo.
+    assert.match((await pedir('taxbraerp.com.br', '/marca/logo/escuro')).tipo, /png/);
+    assert.equal((await pedir('taxbraerp.com.br', '/marca/logo/blend/escuro')).status, 200);
     // Aba Configuração: o admin abre o termo de cada versão sem trocar a versão do navegador.
     assert.match(await (await pedir('calculadorartc.blendit.com', '/marca/termo/taxbraerp')).text(), /taxbraERP 1\.0/);
     assert.match(await (await pedir('taxbraerp.com.br', '/marca/termo/blend')).text(), /BLEND IT CONSULTORIA/);
@@ -299,4 +302,21 @@ test('sugerir logo: lê o site, segue redirecionamento e devolve só imagens vá
     ]);
     await assert.rejects(sugerirLogos('interno.empresa.com.br'), /Não foi possível abrir/);
   } finally { globalThis.fetch = antes.fetch; dns.lookup = antes.lookup; }
+});
+
+test('logo da versão escura: fixo no tema escuro, por <picture> no automático, nada no claro', () => {
+  const { definirTema, definirLogoEscuro } = require('../src/marca');
+  try {
+    const html = () => pagina('inicio.html', 'taxbraerp');
+    assert.doesNotMatch(html(), /marca\/logo\/escuro|data-logo-escuro/); // sem logo escuro: um logo só
+    definirLogoEscuro('taxbraerp', true);
+    assert.match(html(), /<picture class="logo-tema"><source media="\(prefers-color-scheme: dark\)" srcset="\/marca\/logo\/escuro"><img src="\/marca\/logo"/);
+    assert.match(html(), /<html[^>]*data-logo-escuro/);
+    definirTema('taxbraerp', 'escuro');
+    assert.match(html(), /<img src="\/marca\/logo\/escuro"/);
+    assert.doesNotMatch(html(), /<img src="\/marca\/logo"/);
+    definirTema('taxbraerp', 'claro');
+    assert.doesNotMatch(html(), /marca\/logo\/escuro|data-logo-escuro/);
+    assert.doesNotMatch(pagina('inicio.html', 'blend'), /marca\/logo\/escuro/);
+  } finally { definirLogoEscuro('taxbraerp', false); definirTema('taxbraerp', null); }
 });
