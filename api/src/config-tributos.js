@@ -22,7 +22,7 @@ const dia = (v) => (v ? new Date(v).toISOString().slice(0, 10) : null);
 function referenciaApi(r) {
   return {
     id: r.id, decisao: r.decisao, dataDecisao: dia(r.data_decisao), vigenciaInicio: dia(r.vigencia_inicio),
-    vigenciaFim: dia(r.vigencia_fim), cbsReferencia: n(r.cbs_referencia), cbs: n(r.cbs), ibsUf: n(r.ibs_uf), ibsMun: n(r.ibs_mun),
+    vigenciaFim: dia(r.vigencia_fim), testeInicio: dia(r.teste_inicio), testeFim: dia(r.teste_fim), cbsReferencia: n(r.cbs_referencia), cbs: n(r.cbs), ibsUf: n(r.ibs_uf), ibsMun: n(r.ibs_mun),
     observacao: r.observacao, ativo: r.ativo, atualizadoEm: r.atualizado_em,
   };
 }
@@ -62,7 +62,10 @@ const rota = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 /** Alíquota de referência que vale na data (para a tela da nota). */
 function referenciaDaData(data) {
   const r = transicao.referenciaPara(data);
-  return r ? { decisao: r.decisao, dataDecisao: r.dataDecisao, cbsReferencia: r.cbsReferencia, cbs: r.cbs, ibsUf: r.ibsUf, ibsMun: r.ibsMun } : null;
+  return r ? {
+    decisao: r.decisao, dataDecisao: r.dataDecisao, cbsReferencia: r.cbsReferencia, cbs: r.cbs, ibsUf: r.ibsUf, ibsMun: r.ibsMun,
+    emTeste: !!r.emTeste, vigenciaInicio: r.vigenciaInicio,
+  } : null;
 }
 
 // Qualquer usuário logado lê os padrões (a tela da nota começa com eles).
@@ -98,12 +101,12 @@ rotasAdmin.get('/referencias', rota(async (req, res) => {
 async function gravarReferencia(id, corpo, novo) {
   const r = transicao.normalizarReferencia(corpo);
   const valores = [id, r.decisao, r.dataDecisao, r.vigenciaInicio, r.vigenciaFim, r.cbsReferencia, r.cbs, r.ibsUf, r.ibsMun,
-    r.observacao, r.ativo];
+    r.observacao, r.ativo, r.testeInicio, r.testeFim];
   const sql = novo
     ? `INSERT INTO aliquota_referencia (id, decisao, data_decisao, vigencia_inicio, vigencia_fim, cbs_referencia, cbs, ibs_uf, ibs_mun,
-         observacao, ativo) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`
+         observacao, ativo, teste_inicio, teste_fim) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`
     : `UPDATE aliquota_referencia SET decisao=$2, data_decisao=$3, vigencia_inicio=$4, vigencia_fim=$5, cbs_referencia=$6, cbs=$7,
-         ibs_uf=$8, ibs_mun=$9, observacao=$10, ativo=$11, atualizado_em=now() WHERE id=$1`;
+         ibs_uf=$8, ibs_mun=$9, observacao=$10, ativo=$11, teste_inicio=$12, teste_fim=$13, atualizado_em=now() WHERE id=$1`;
   const resultado = await pool.query(sql, valores);
   await carregar();
   return resultado.rowCount;

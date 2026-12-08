@@ -67,15 +67,26 @@ function normalizarNota(entrada) {
   const aliquotas = { cbs: num(a.cbs, null), ibsUf: num(a.ibsUf, null), ibsMun: num(a.ibsMun, null) };
   if (a.decisao) aliquotas.decisao = String(a.decisao).slice(0, 200); // a tela informa de qual decisão vieram
   // A partir de 2027, alíquota não informada vem da decisão cadastrada na aba Configuração (ex.: TCU).
+  // Antes de 2027, só se a decisão tiver vigência de teste cobrindo a data: aí a nota usa as alíquotas dela e a
+  // calculadora oficial (que em 2026 só aceita as de teste 0,9%/0,1%) recebe a data de início da vigência.
   let referencia = null;
-  if (regime === 'regular' && ano >= 2027 && Object.values(aliquotas).some((v) => v === null)) {
+  let dataCalculo = dataFatoGerador;
+  if (regime === 'regular' && ano) {
     referencia = transicao.referenciaPara(dataFatoGerador);
-    if (referencia) {
-      for (const k of ['cbs', 'ibsUf', 'ibsMun']) if (aliquotas[k] === null) aliquotas[k] = Number(referencia[k]);
-      aliquotas.decisao = referencia.decisao;
-    }
+    if (referencia && ano < 2027 && !referencia.emTeste) referencia = null;
   }
-  if (regime === 'regular' && ano >= 2027) {
+  if (referencia?.emTeste) {
+    for (const k of ['cbs', 'ibsUf', 'ibsMun']) if (aliquotas[k] === null) aliquotas[k] = Number(referencia[k]);
+    aliquotas.decisao = referencia.decisao;
+    aliquotas.teste = true;
+    dataCalculo = `${transicao.dataIso(referencia.vigenciaInicio)}${dataFatoGerador.slice(10)}`;
+    aliquotas.dataCalculo = dataCalculo.slice(0, 10);
+  } else if (referencia && Object.values(aliquotas).some((v) => v === null)) {
+    for (const k of ['cbs', 'ibsUf', 'ibsMun']) if (aliquotas[k] === null) aliquotas[k] = Number(referencia[k]);
+    aliquotas.decisao = referencia.decisao;
+  }
+  const anoCalculo = Number(dataCalculo?.slice(0, 4)) || ano;
+  if (regime === 'regular' && anoCalculo >= 2027) {
     for (const k of ['cbs', 'ibsUf', 'ibsMun']) {
       const v = aliquotas[k];
       if (v === null || Number.isNaN(v) || v < 0) {
@@ -174,6 +185,7 @@ function normalizarNota(entrada) {
     tipo,
     regime,
     dataFatoGerador,
+    dataCalculo, // data enviada à calculadora oficial (difere da nota só na vigência de teste)
     ano,
     uf,
     municipio,
@@ -189,11 +201,12 @@ function normalizarNota(entrada) {
 
 /** Requisição no formato da calculadora do regime regular (CBS/IBS/IS). */
 function montarRequisicaoRegular(nota, id) {
-  const informarAliquotas = nota.ano >= 2027;
+  const dataCalculo = nota.dataCalculo || nota.dataFatoGerador;
+  const informarAliquotas = Number(dataCalculo.slice(0, 4)) >= 2027;
   return {
     id,
     versao: '1.0.0',
-    dhFatoGerador: nota.dataFatoGerador,
+    dhFatoGerador: dataCalculo,
     municipio: nota.municipio,
     uf: nota.uf,
     itens: nota.itens.map((it) => {
@@ -288,7 +301,11 @@ async function calcular(nota, id = crypto.randomUUID()) {
     versaoDb: r.cabecalhos['x-calc-db-version'] || null,
   };
   const avisos = [];
-  if (r.cabecalhos['x-warning-dados-simulados']) {
+  if (nota.aliquotas?.teste) {
+    const [aa, mm, dd] = nota.aliquotas.dataCalculo.split('-');
+    avisos.push(`Vigência de teste da decisão "${nota.aliquotas.decisao}": a nota usa as alíquotas dela e a calculadora oficial `
+      + `calculou com a data ${dd}/${mm}/${aa} (em 2026 ela só aceita as alíquotas de teste 0,9% e 0,1%). O documento mantém a data da nota.`);
+  } else if (r.cabecalhos['x-warning-dados-simulados']) {
     avisos.push(nota.aliquotas?.decisao
       ? `Cálculo com as alíquotas da decisão "${nota.aliquotas.decisao}" (CALCULO_SIMULADO): a calculadora oficial ainda não tem a tabela de referência dessa data.`
       : 'Cálculo com alíquotas informadas por você (CALCULO_SIMULADO): ainda não há alíquotas de referência oficiais para essa data.');

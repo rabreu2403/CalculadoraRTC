@@ -151,6 +151,16 @@ function normalizarReferencia(entrada) {
   const ref = numero(e.cbsReferencia);
   if (ref !== null && !percentualValido(ref)) throw new Error('Alíquota de referência da CBS: informe um percentual entre 0 e 100.');
   r.cbsReferencia = ref;
+  const testeInicio = e.testeInicio ? dataIso(e.testeInicio) : null;
+  if (e.testeInicio && !testeInicio) throw new Error('Início do período de teste inválido.');
+  const testeFim = e.testeFim ? dataIso(e.testeFim) : null;
+  if (e.testeFim && !testeFim) throw new Error('Fim do período de teste inválido.');
+  if (testeFim && !testeInicio) throw new Error('Informe o início do período de teste.');
+  if (testeFim && testeFim < testeInicio) throw new Error('O fim do período de teste é antes do início.');
+  if (testeInicio && testeInicio >= vigenciaInicio) {
+    throw new Error('O período de teste é para datas antes da vigência (a partir dela a decisão já vale).');
+  }
+  Object.assign(r, { testeInicio, testeFim });
   r.observacao = e.observacao ? String(e.observacao).trim().slice(0, 500) : null;
   r.ativo = booleano(e.ativo, true);
   return r;
@@ -163,10 +173,18 @@ function definirReferencias(lista) { referencias = Array.isArray(lista) ? lista.
 function referenciaPara(data, lista = referencias) {
   const d = dataIso(data);
   if (!d) return null;
-  return lista
-    .filter((r) => r.ativo !== false && dataIso(r.vigenciaInicio) <= d && (!r.vigenciaFim || dataIso(r.vigenciaFim) >= d))
-    .sort((a, b) => (dataIso(b.vigenciaInicio).localeCompare(dataIso(a.vigenciaInicio)))
-      || String(b.dataDecisao || '').localeCompare(String(a.dataDecisao || '')))[0] || null;
+  const maisRecente = (a, b) => (dataIso(b.vigenciaInicio).localeCompare(dataIso(a.vigenciaInicio)))
+    || String(b.dataDecisao || '').localeCompare(String(a.dataDecisao || ''));
+  const ativas = lista.filter((r) => r.ativo !== false);
+  const vigente = ativas
+    .filter((r) => dataIso(r.vigenciaInicio) <= d && (!r.vigenciaFim || dataIso(r.vigenciaFim) >= d))
+    .sort(maisRecente)[0];
+  if (vigente) return vigente;
+  // Vigência de teste: a decisão já vale nas simulações desta calculadora nesse período de datas da nota.
+  const teste = ativas
+    .filter((r) => r.testeInicio && dataIso(r.testeInicio) <= d && (!r.testeFim || dataIso(r.testeFim) >= d))
+    .sort(maisRecente)[0];
+  return teste ? { ...teste, emTeste: true } : null;
 }
 
 function definirPadroes(p) { padroesAtuais = p ? normalizarPadroes(p) : PADROES_FABRICA; }
@@ -174,5 +192,5 @@ function padroes() { return padroesAtuais; }
 
 module.exports = {
   UFS, ICMS_UF_2026, PADROES_FABRICA, fatorTransicao, lerRegraBase, aliquotaPadrao, calcularItem,
-  normalizarPadroes, definirPadroes, padroes, normalizarReferencia, definirReferencias, referenciaPara, referenciasAtivas,
+  normalizarPadroes, definirPadroes, padroes, normalizarReferencia, definirReferencias, referenciaPara, referenciasAtivas, dataIso,
 };
