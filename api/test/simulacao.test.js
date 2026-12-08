@@ -13,12 +13,14 @@ const base = {
   ],
 };
 
-test('calcula a base de cada item e deduz o CST do cClassTrib', () => {
+test('calcula o valor de cada item e deduz o CST do cClassTrib', () => {
   const n = normalizarNota(base);
-  assert.strictEqual(n.itens[0].baseCalculo, 195);
+  assert.strictEqual(n.itens[0].valorItem, 195);
+  assert.strictEqual(n.itens[0].v_icms, 35.1); // 18% (padrão de SP)
+  assert.strictEqual(n.itens[0].baseCalculo, 159.9); // base do IBS/CBS sem o ICMS
   assert.strictEqual(n.itens[0].ncm, '84713012');
   assert.strictEqual(n.itens[0].cst, '000');
-  assert.strictEqual(n.itens[1].baseCalculo, 50);
+  assert.strictEqual(n.itens[1].valorItem, 50);
   assert.strictEqual(n.dataFatoGerador, '2027-03-10T12:00:00-03:00');
 });
 

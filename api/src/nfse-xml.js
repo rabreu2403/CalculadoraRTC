@@ -46,14 +46,20 @@ function gerarXmlNfse(nota, nomeMunicipio = '') {
     : `Serviços conforme ${nota.itens.length} itens discriminados abaixo`;
   const itensPed = nota.itens.map((it) =>
     `<gItemPed>${tag('xItemPed', `${it.numero}) ${it.descricao} | NBS ${it.nbs || '-'} | cClassTrib ${it.cClassTrib} | `
-      + `${it.quantidade} x ${d2(it.valorUnitario)} = ${d2(it.baseCalculo)} | CBS ${d2(it.tributos?.cbs)} IBS ${d2(it.tributos?.ibs)}`)}</gItemPed>`).join('');
+      + `${it.quantidade} x ${d2(it.valorUnitario)} = ${d2(it.valorItem ?? it.baseCalculo)} | Base IBS/CBS ${d2(it.baseCalculo)} | `
+      + `CBS ${d2(it.tributos?.cbs)} IBS ${d2(it.tributos?.ibs)}${Number(it.tributos?.iss) > 0 ? ` ISS ${d2(it.tributos.iss)}` : ''}`)}</gItemPed>`).join('');
 
   const pCbs = primeiro.grupoOficial?.IBSCBS?.gIBSCBS?.gCBS?.pCBS ?? nota.aliquotas?.cbs ?? null;
   const pIbsUf = primeiro.grupoOficial?.IBSCBS?.gIBSCBS?.gIBSUF?.pIBSUF ?? nota.aliquotas?.ibsUf ?? null;
   const pIbsMun = primeiro.grupoOficial?.IBSCBS?.gIBSCBS?.gIBSMun?.pIBSMun ?? nota.aliquotas?.ibsMun ?? null;
 
   const vServ = t.valorBruto ?? t.baseCalculo;
-  const vTotNF = d2(Number(t.baseCalculo || 0));
+  const valorLiquido = Number(t.valorItens ?? t.baseCalculo ?? 0); // ISS "por dentro" e não retido
+  const vTotNF = d2(valorLiquido);
+  const vIss = Number(t.iss || 0);
+  // Alíquota do ISS: a do primeiro item com ISS (a NFS-e nacional tem uma só); a reduzida pela transição.
+  const comIss = nota.itens.find((it) => Number(it.tributos?.iss || 0) > 0);
+  const pIss = comIss ? Number(comIss.aliquotaEfetiva ?? comIss.aliquotaIss ?? 0).toFixed(2) : null;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
@@ -89,8 +95,10 @@ ${tag('fone', soDigitos(emit.fone))}
 ${tag('email', emit.email)}
 </emit>
 <valores>
-${tag('vBC', d2(t.baseCalculo))}
-${tag('vLiq', d2(t.baseCalculo))}
+${tag('vBC', d2(valorLiquido))}
+${vIss > 0 ? tag('pAliqAplic', pIss) : ''}
+${vIss > 0 ? tag('vISSQN', d2(vIss)) : ''}
+${tag('vLiq', d2(valorLiquido))}
 </valores>
 <IBSCBS>
 ${tag('cLocalidadeIncid', cMun)}
@@ -151,8 +159,8 @@ ${itensPed}
 <vServPrest>${tag('vServ', d2(vServ))}</vServPrest>
 ${Number(t.desconto) > 0 ? `<vDescCondIncond>${tag('vDescIncond', d2(t.desconto))}</vDescCondIncond>` : ''}
 <trib>
-<tribMun>${tag('tribISSQN', '1')}${tag('tpRetISSQN', '1')}</tribMun>
-<totTrib><vTotTrib>${tag('vTotTribFed', d2(t.cbs))}${tag('vTotTribEst', d2(t.ibsUf))}${tag('vTotTribMun', d2(t.ibsMun))}</vTotTrib></totTrib>
+<tribMun>${tag('tribISSQN', '1')}${vIss > 0 ? tag('pAliq', pIss) : ''}${tag('tpRetISSQN', '1')}</tribMun>
+<totTrib><vTotTrib>${tag('vTotTribFed', d2(t.cbs))}${tag('vTotTribEst', d2(t.ibsUf))}${tag('vTotTribMun', d2(Number(t.ibsMun || 0) + vIss))}</vTotTrib></totTrib>
 </trib>
 </valores>
 <IBSCBS>

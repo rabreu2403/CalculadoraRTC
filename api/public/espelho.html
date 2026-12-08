@@ -52,7 +52,8 @@
       <td>${i.numero}</td><td>${esc(servico ? i.nbs : i.ncm)}</td><td>${esc(i.descricao)}${(i.erros || []).map((e) => `<div class="erro">${esc(e.code || '')} ${esc(e.detail || e.title || '')}</div>`).join('')}</td>
       <td>${esc(i.cst || '')}</td><td>${esc(i.cClassTrib)}</td><td>${esc(i.unidade || '')}</td>
       <td class="v">${Number(i.quantidade).toLocaleString('pt-BR')}</td><td class="v">${brl(i.valorUnitario)}</td>
-      <td class="v">${brl(i.desconto)}</td><td class="v">${brl(i.baseCalculo)}</td>
+      <td class="v">${brl(i.desconto)}</td><td class="v">${brl(i.valorItem ?? i.baseCalculo)}</td>
+      <td class="v">${brl(servico ? i.tributos.iss : i.tributos.icms)}</td><td class="v">${brl(i.baseCalculo)}</td>
       <td class="v">${brl(i.tributos.cbs)}</td><td class="v">${brl(i.tributos.ibs)}</td><td class="v">${brl(i.tributos.total)}</td></tr>`).join('');
     document.getElementById('folha').innerHTML = `
       <div class="marca">SIMULAÇÃO — DOCUMENTO SEM VALOR FISCAL</div>
@@ -70,9 +71,16 @@
       </div>
       <h3>${servico ? 'Tomador' : 'Destinatário'}</h3>
       <div class="linha">${caixa('Nome', esc(n.destinatario?.nome || '—'))}${caixa('CNPJ/CPF', doc(n.destinatario?.cpfCnpj))}</div>
+      <h3>${servico ? 'ISS' : 'ICMS'} (continua até 2032)</h3>
+      <div class="linha">
+        ${caixa('Valor dos itens', brl(t.valorItens ?? t.baseCalculo))}
+        ${caixa(servico ? 'ISS' : 'ICMS', brl(servico ? t.iss : t.icms))}
+        ${caixa('Total com ' + (servico ? 'ISS' : 'ICMS'), brl(t.tributosComIcmsIss ?? t.tributos))}
+        ${t.cargaTotal !== undefined ? caixa('Carga total', `${t.cargaTotal}%`) : ''}
+      </div>
       <h3>Cálculo dos tributos (CBS / IBS)</h3>
       <div class="linha">
-        ${caixa('Base de cálculo', brl(t.baseCalculo))}
+        ${caixa('Base do IBS/CBS', brl(t.baseCalculo))}
         ${caixa('CBS', brl(t.cbs))}
         ${simples ? caixa('IBS', brl(t.ibs)) : caixa('IBS estadual', brl(t.ibsUf)) + caixa('IBS municipal', brl(t.ibsMun))}
         ${t.impostoSeletivo ? caixa('Imposto Seletivo', brl(t.impostoSeletivo)) : ''}
@@ -81,7 +89,7 @@
       </div>
       ${!simples && n.aliquotas?.cbs != null ? `<div class="linha">${caixa('Alíquota CBS', `${n.aliquotas.cbs}%`)}${caixa('Alíquota IBS UF', `${n.aliquotas.ibsUf}%`)}${caixa('Alíquota IBS Mun', `${n.aliquotas.ibsMun}%`)}${caixa('Carga efetiva', `${t.cargaEfetiva}%`)}</div>` : ''}
       <h3>${servico ? 'Serviços' : 'Produtos'}</h3>
-      <table><thead><tr><th>#</th><th>${servico ? 'NBS' : 'NCM'}</th><th>Descrição</th><th>CST</th><th>cClassTrib</th><th>Un</th><th>Qtd</th><th>V. unit.</th><th>Desc.</th><th>Base</th><th>CBS</th><th>IBS</th><th>Tributos</th></tr></thead>
+      <table><thead><tr><th>#</th><th>${servico ? 'NBS' : 'NCM'}</th><th>Descrição</th><th>CST</th><th>cClassTrib</th><th>Un</th><th>Qtd</th><th>V. unit.</th><th>Desc.</th><th>Valor</th><th>${servico ? 'ISS' : 'ICMS'}</th><th>Base IBS/CBS</th><th>CBS</th><th>IBS</th><th>Tributos</th></tr></thead>
       <tbody>${itens}</tbody></table>
       <h3>Informações complementares</h3>
       <div class="caixa">${esc(n.observacoes || '')}

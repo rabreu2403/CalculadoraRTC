@@ -6,7 +6,8 @@
 // Os grupos de CBS/IBS/IS de cada item (<imposto>) e do total (<total>) vêm do
 // gerador oficial da calculadora (POST /calculadora/xml/generate?tipo=nfe). Se ele
 // não estiver disponível, os grupos são montados a partir do resultado do cálculo.
-// ICMS, IPI, PIS e COFINS não são simulados: saem zerados (CST 90/99).
+// O ICMS simulado (alíquota da UF, reduzida na transição 2029–2032) sai no grupo ICMS00 (ICMSSN900 no Simples);
+// sem ICMS, CST 90. IPI, PIS e COFINS não são simulados: saem zerados (CST 99).
 // O documento sai como ambiente de homologação (tpAmb=2): não tem validade fiscal.
 
 const esc = (v) => String(v ?? '')
@@ -17,6 +18,7 @@ const d2 = (v) => Number(v || 0).toFixed(2);
 const d4 = (v) => Number(v || 0).toFixed(4);
 const d10 = (v) => Number(v || 0).toFixed(10);
 const soDigitos = (v) => String(v ?? '').replace(/\D/g, '');
+const pctTexto = (v) => `${Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%`;
 const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const CODIGO_UF = {
@@ -129,18 +131,24 @@ function gerarXmlNfe(nota, { nomeMunicipio = '', xmlOficial = null } = {}) {
   const itens = nota.itens || [];
   const dets = itens.map((it) => {
     const tr = it.tributos || {};
-    const icms = simples
-      ? '<ICMS><ICMSSN900><orig>0</orig><CSOSN>900</CSOSN></ICMSSN900></ICMS>'
-      : '<ICMS><ICMS90><orig>0</orig><CST>90</CST></ICMS90></ICMS>';
+    const vIcms = Number(tr.icms || 0);
+    const valoresIcms = vIcms > 0
+      ? `${tag('modBC', '3')}${tag('vBC', d2(it.valorItem ?? it.baseCalculo))}${tag('pICMS', d4(it.aliquotaEfetiva ?? it.aliquotaIcms))}${tag('vICMS', d2(vIcms))}`
+      : '';
+    let icms;
+    if (simples) icms = `<ICMS><ICMSSN900><orig>0</orig><CSOSN>900</CSOSN>${valoresIcms}</ICMSSN900></ICMS>`;
+    else if (vIcms > 0) icms = `<ICMS><ICMS00><orig>0</orig><CST>00</CST>${valoresIcms}</ICMS00></ICMS>`;
+    else icms = '<ICMS><ICMS90><orig>0</orig><CST>90</CST></ICMS90></ICMS>';
     const pisCofins = '<PIS><PISOutr><CST>99</CST><vBC>0.00</vBC><pPIS>0.0000</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>'
       + '<COFINS><COFINSOutr><CST>99</CST><vBC>0.00</vBC><pCOFINS>0.0000</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>';
     let rtc = '';
     if (!simples) rtc = oficiais.impostos.get(it.numero) ?? grupoIbsCbsReserva(it);
-    const vTotTrib = d2(tr.total ?? (Number(tr.cbs || 0) + Number(tr.ibs || 0) + Number(tr.impostoSeletivo || 0)));
+    const vTotTrib = d2(Number(tr.total ?? (Number(tr.cbs || 0) + Number(tr.ibs || 0) + Number(tr.impostoSeletivo || 0))) + vIcms);
     const infAdProd = simples
       ? `cClassTrib ${it.cClassTrib} | CBS R$ ${moeda(tr.cbs)} | IBS R$ ${moeda(tr.ibs)} (Simples Nacional)`
       : `CST ${it.cst || ''} cClassTrib ${it.cClassTrib} | CBS R$ ${moeda(tr.cbs)} | IBS UF R$ ${moeda(tr.ibsUf)} | IBS Mun R$ ${moeda(tr.ibsMun)}`
-        + `${Number(tr.impostoSeletivo) > 0 ? ` | IS R$ ${moeda(tr.impostoSeletivo)}` : ''}`;
+        + `${Number(tr.impostoSeletivo) > 0 ? ` | IS R$ ${moeda(tr.impostoSeletivo)}` : ''}`
+      + `${vIcms > 0 ? ` | ICMS ${pctTexto(it.aliquotaEfetiva ?? it.aliquotaIcms)} R$ ${moeda(vIcms)}` : ''}`;
     const quantidade = Number(it.quantidade || 0);
     return `<det nItem="${it.numero}"><prod>`
       + `${tag('cProd', String(it.numero).padStart(3, '0'))}${tag('cEAN', 'SEM GTIN')}${tag('xProd', it.descricao)}`
@@ -157,8 +165,11 @@ function gerarXmlNfe(nota, { nomeMunicipio = '', xmlOficial = null } = {}) {
   const vProd = itens.reduce((s, it) => s + Number(it.quantidade || 0) * Number(it.valorUnitario || 0), 0);
   const vDesc = Number(t.desconto || 0);
   const vOutro = Number(t.outros || 0);
-  const vNF = Number(t.valorNota ?? (Number(t.baseCalculo || 0) + Number(t.impostoSeletivo || 0)));
-  const vTotTrib = Number(t.tributos || 0);
+  const vNF = Number(t.valorNota ?? (Number(t.valorItens ?? t.baseCalculo ?? 0) + Number(t.impostoSeletivo || 0)));
+  const vIcmsTot = Number(t.icms || 0);
+  const vBcIcms = itens.filter((it) => Number(it.tributos?.icms || 0) > 0)
+    .reduce((s, it) => s + Number(it.valorItem ?? it.baseCalculo ?? 0), 0);
+  const vTotTrib = Number(t.tributos || 0) + vIcmsTot;
   let totalRtc = '';
   if (!simples) totalRtc = oficiais.total || totalIbsCbsReserva(t);
 
@@ -168,7 +179,8 @@ function gerarXmlNfe(nota, { nomeMunicipio = '', xmlOficial = null } = {}) {
       + `${Number(t.impostoSeletivo) > 0 ? ` | IS R$ ${moeda(t.impostoSeletivo)}` : ''} | Total R$ ${moeda(t.tributos)}.`;
   const infCpl = [
     `Valores de CBS/IBS calculados pela calculadora oficial da Reforma Tributária (${simples ? 'Simples Nacional' : 'regime regular'}): ${resumo}`,
-    'ICMS, IPI, PIS e COFINS não foram simulados.',
+    vIcmsTot > 0 ? `ICMS simulado: R$ ${moeda(vIcmsTot)} (fora da base do IBS/CBS conforme a nota).` : 'ICMS não simulado.',
+    'IPI, PIS e COFINS não foram simulados.',
     nota.observacoes,
     AVISO_DANFE,
   ].filter(Boolean).join(' ');
@@ -188,7 +200,7 @@ function gerarXmlNfe(nota, { nomeMunicipio = '', xmlOficial = null } = {}) {
     + `${tag('cMun', cMun)}${tag('xMun', xMun)}${tag('UF', nota.uf)}${tag('cPais', '1058')}${tag('xPais', 'BRASIL')}</enderDest>`
     + `${tag('indIEDest', '9')}${tag('email', dest.email)}</dest>
 ${dets}
-<total><ICMSTot>${tag('vBC', '0.00')}${tag('vICMS', '0.00')}${tag('vICMSDeson', '0.00')}${tag('vFCP', '0.00')}${tag('vBCST', '0.00')}${tag('vST', '0.00')}`
+<total><ICMSTot>${tag('vBC', d2(vBcIcms))}${tag('vICMS', d2(vIcmsTot))}${tag('vICMSDeson', '0.00')}${tag('vFCP', '0.00')}${tag('vBCST', '0.00')}${tag('vST', '0.00')}`
     + `${tag('vFCPST', '0.00')}${tag('vFCPSTRet', '0.00')}${tag('vProd', d2(vProd))}${tag('vFrete', '0.00')}${tag('vSeg', '0.00')}${tag('vDesc', d2(vDesc))}`
     + `${tag('vII', '0.00')}${tag('vIPI', '0.00')}${tag('vIPIDevol', '0.00')}${tag('vPIS', '0.00')}${tag('vCOFINS', '0.00')}${tag('vOutro', d2(vOutro))}`
     + `${tag('vNF', d2(vNF))}${tag('vTotTrib', d2(vTotTrib))}</ICMSTot>${totalRtc}</total>

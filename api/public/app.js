@@ -276,12 +276,53 @@ async function atualizarAliquotas() {
 }
 ['cbs', 'ibsUf', 'ibsMun'].forEach((n) => form[n].addEventListener('input', () => { form.cbs.dataset.auto = 'nao'; }));
 
+// ------------------------------------------------------------------ Base do IBS/CBS e ICMS/ISS
+// Padrões da aba Configuração (o servidor aplica os mesmos quando um campo vem vazio).
+let padroesTributos = { baseIbsCbs: { excluirIcms: true, excluirIss: true, outrasExclusoes: 0 }, issPadrao: 5, icmsPorUf: {} };
+const FATOR_TRANSICAO = { 2029: 0.9, 2030: 0.8, 2031: 0.7, 2032: 0.6 };
+const fatorTransicao = (ano) => (ano >= 2033 ? 0 : FATOR_TRANSICAO[ano] ?? 1);
+const anoDaNota = () => Number((form.data.value || hoje()).slice(0, 4));
+
+async function carregarPadroesTributos() {
+  try { padroesTributos = await api('/api/config/tributos'); } catch { /* fica com os de fábrica */ }
+  aplicarRegraBase(padroesTributos.baseIbsCbs, 'padrão da Configuração');
+}
+function aplicarRegraBase(r, origem) {
+  const regra = r || padroesTributos.baseIbsCbs;
+  form.excluirIcms.checked = !!regra.excluirIcms;
+  form.excluirIss.checked = !!regra.excluirIss;
+  form.outrasExclusoes.value = Number(regra.outrasExclusoes || 0) || '';
+  $('#base-origem').textContent = origem || '';
+  atualizarTodasBases();
+}
+function regraBaseTela() {
+  return { excluirIcms: form.excluirIcms.checked, excluirIss: form.excluirIss.checked, outrasExclusoes: Number(form.outrasExclusoes.value || 0) };
+}
+function aliquotaPadraoItem() {
+  if (form.regime.value === 'simples') return 0;
+  if (tipo === 'servico') return Number(padroesTributos.issPadrao || 0);
+  return Number(padroesTributos.icmsPorUf?.[form.uf.value] ?? 0);
+}
+function atualizarTodasBases() {
+  const fator = fatorTransicao(anoDaNota());
+  $('#fator-transicao').textContent = `${Math.round(fator * 100)}%`;
+  $$('#linhas tr').forEach((tr) => atualizarBase(tr));
+}
+['excluirIcms', 'excluirIss', 'outrasExclusoes'].forEach((n) => form[n].addEventListener('input', () => {
+  $('#base-origem').textContent = 'alterada nesta nota';
+  atualizarTodasBases();
+}));
+form.uf.addEventListener('change', atualizarTodasBases);
+form.data.addEventListener('change', atualizarTodasBases);
+
 // ------------------------------------------------------------------ Tipo / regime
 $$('#tipo button').forEach((b) => b.addEventListener('click', () => definirTipo(b.dataset.v)));
 function definirTipo(t) {
   tipo = t;
   $$('#tipo button').forEach((b) => b.classList.toggle('sel', b.dataset.v === t));
   $('.col-cod').textContent = t === 'servico' ? 'NBS' : 'NCM';
+  $('.col-aliq').textContent = t === 'servico' ? 'ISS (%)' : 'ICMS (%)';
+  atualizarTodasBases();
   $$('#linhas input[name="codigo"]').forEach((i) => { i.placeholder = t === 'servico' ? '9 dígitos' : '8 dígitos'; i.maxLength = t === 'servico' ? 9 : 8; });
   carregarClassificacoes();
   carregarAtividades();
@@ -291,6 +332,7 @@ function definirRegime() {
   const simples = form.regime.value === 'simples';
   $('#bloco-simples').classList.toggle('oculto', !simples);
   $$('.so-regular').forEach((e) => e.classList.toggle('oculto', simples));
+  atualizarTodasBases();
   return atualizarAliquotas();
 }
 form.data.addEventListener('change', () => { atualizarAliquotas(); carregarClassificacoes(); carregarAtividades(); });
@@ -314,9 +356,24 @@ function adicionarItem(dados = {}) {
   atualizarBase(tr);
   renumerar();
 }
+// Mesma conta do servidor (src/tributos-transicao.js): valor do item, ICMS/ISS e base automática do IBS/CBS.
 function atualizarBase(tr) {
   const v = (n) => Number(tr.querySelector(`[name="${n}"]`).value || 0);
-  tr.querySelector('.base').textContent = moeda(v('quantidade') * v('valorUnitario') + v('outros') - v('desconto'));
+  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  const valor = r2(v('quantidade') * v('valorUnitario') + v('outros') - v('desconto'));
+  tr.querySelector('.base').textContent = moeda(valor);
+  const campoAliq = tr.querySelector('[name="aliquota"]');
+  const padrao = aliquotaPadraoItem();
+  campoAliq.placeholder = String(padrao).replace('.', ',');
+  const aliq = campoAliq.value === '' ? padrao : Number(campoAliq.value);
+  const imposto = r2(Math.max(valor, 0) * (aliq * fatorTransicao(anoDaNota())) / 100);
+  const regra = regraBaseTela();
+  const excl = (tipo === 'servico' ? regra.excluirIss : regra.excluirIcms) ? imposto : 0;
+  const auto = Math.max(0, r2(valor - excl - r2(valor * regra.outrasExclusoes / 100)));
+  const campoBase = tr.querySelector('[name="baseIbsCbs"]');
+  campoBase.placeholder = auto.toFixed(2);
+  tr.querySelector('.base-auto').textContent = `${tipo === 'servico' ? 'ISS' : 'ICMS'} ${moeda(imposto)}`
+    + `${campoBase.value === '' ? '' : ' · base digitada'}`;
 }
 function renumerar() {
   $$('#linhas tr').forEach((tr, i) => { tr.querySelector('.num').textContent = i + 1; });
@@ -357,6 +414,7 @@ function montarNota() {
     destinatario: { cpfCnpj: doc(form.destDoc.value) || undefined, nome: form.destNome.value || undefined },
     aliquotas: { cbs: form.cbs.value, ibsUf: form.ibsUf.value, ibsMun: form.ibsMun.value },
     simples: { cAtivSN: form.cAtivSN.value, crt: form.crt.value, pCBSSN: form.pCBSSN.value, pIBSSN: form.pIBSSN.value },
+    baseIbsCbs: regraBaseTela(),
     observacoes: form.observacoes.value || undefined,
     itens: $$('#linhas tr').map((tr) => {
       const v = (n) => tr.querySelector(`[name="${n}"]`).value;
@@ -370,6 +428,9 @@ function montarNota() {
         valorUnitario: v('valorUnitario'),
         desconto: v('desconto'),
         outros: v('outros'),
+        // Vazio = alíquota padrão (Configuração) e base pela regra acima.
+        [tipo === 'servico' ? 'aliquotaIss' : 'aliquotaIcms']: v('aliquota') === '' ? undefined : v('aliquota'),
+        baseIbsCbs: v('baseIbsCbs') === '' ? undefined : v('baseIbsCbs'),
       };
     }),
   };
@@ -437,6 +498,9 @@ function renderResultado(n, salva) {
   const temImportado = !!(n.comparacao || n.importados?.xml || n.importados?.danfe);
   const t = n.totais || {};
   const simples = n.regime === 'simples';
+  const servico = n.tipo === 'servico';
+  const nomeLocal = servico ? 'ISS' : 'ICMS';
+  const valorLocal = Number(t[servico ? 'iss' : 'icms'] || 0);
   const avisos = (n.avisos || []).map((a) => `<div class="avisos">${esc(a)}</div>`).join('');
   const falhaOper = t.erros ? `<div class="falha"><b>A calculadora recusou a operação:</b><ul>${t.erros.map((e) => `<li>${esc(e.title || '')} ${esc(e.detail || '')}</li>`).join('')}</ul></div>` : '';
   const links = salva && n.id ? `<div class="links">
@@ -460,7 +524,9 @@ function renderResultado(n, salva) {
         ${(i.erros || []).map((e) => `<div class="erros-item">${esc(e.code || '')} ${esc(e.title || '')}: ${esc(e.detail || '')}</div>`).join('')}
         ${memoria(i.grupoOficial)}</td>
       <td>${selo(i.estado)}</td>
-      <td class="v">${moeda(i.baseCalculo)}</td>
+      <td class="v">${moeda(i.valorItem ?? i.baseCalculo)}</td>
+      <td class="v">${moeda(i.tributos?.[servico ? 'iss' : 'icms'])}${aliqItem(i, servico)}</td>
+      <td class="v">${moeda(i.baseCalculo)}${i.baseIbsCbsInformada !== null && i.baseIbsCbsInformada !== undefined ? '<div class="memoria">digitada</div>' : ''}</td>
       <td class="v">${moeda(i.tributos?.cbs)}</td>
       ${simples ? '' : `<td class="v">${moeda(i.tributos?.ibsUf)}</td><td class="v">${moeda(i.tributos?.ibsMun)}</td>`}
       <td class="v">${moeda(i.tributos?.ibs)}</td>
@@ -474,15 +540,21 @@ function renderResultado(n, salva) {
     ${avisos}${falhaOper}
     ${salva && n.id && n.tipo === 'material' ? `<div class="aviso-danfe"><b>Sobre o DANFE:</b> ${esc(AVISO_DANFE)}</div>` : ''}
     <div class="totais">
-      <div class="total"><span>Base de cálculo</span><strong>${moeda(t.baseCalculo)}</strong></div>
+      <div class="total"><span>Valor dos itens</span><strong>${moeda(t.valorItens ?? t.baseCalculo)}</strong></div>
+      <div class="total"><span>${nomeLocal}</span><strong>${moeda(valorLocal)}</strong></div>
+      <div class="total"><span>Base do IBS/CBS</span><strong>${moeda(t.baseCalculo)}</strong></div>
       <div class="total"><span>CBS</span><strong>${moeda(t.cbs)}</strong></div>
       <div class="total"><span>IBS</span><strong>${moeda(t.ibs)}</strong></div>
       ${t.impostoSeletivo ? `<div class="total"><span>Imposto Seletivo</span><strong>${moeda(t.impostoSeletivo)}</strong></div>` : ''}
-      <div class="total destaque"><span>Total de tributos</span><strong>${moeda(t.tributos)}</strong></div>
-      <div class="total"><span>Carga efetiva</span><strong>${pct(t.cargaEfetiva)}</strong></div>
+      <div class="total destaque"><span>Total IBS/CBS${t.impostoSeletivo ? '/IS' : ''}</span><strong>${moeda(t.tributos)}</strong></div>
+      <div class="total"><span>Carga IBS/CBS</span><strong>${pct(t.cargaEfetiva)}</strong></div>
+      <div class="total destaque"><span>Total com ${nomeLocal}</span><strong>${moeda(t.tributosComIcmsIss ?? t.tributos)}</strong></div>
+      ${t.cargaTotal !== undefined ? `<div class="total"><span>Carga total</span><strong>${pct(t.cargaTotal)}</strong></div>` : ''}
     </div>
+    <p class="memoria">${esc(textoRegraBase(n.baseIbsCbs))}</p>
     <div class="tabela-rolagem"><table>
-      <thead><tr><th>#</th><th>Item</th><th>Estado</th><th class="direita">Base</th><th class="direita">CBS</th>
+      <thead><tr><th>#</th><th>Item</th><th>Estado</th><th class="direita">Valor</th><th class="direita">${nomeLocal}</th>
+        <th class="direita">Base IBS/CBS</th><th class="direita">CBS</th>
         ${simples ? '' : '<th class="direita">IBS UF</th><th class="direita">IBS Mun</th>'}<th class="direita">IBS</th><th class="direita">Tributos</th></tr></thead>
       <tbody>${linhas}</tbody>
     </table></div>
@@ -491,6 +563,20 @@ function renderResultado(n, salva) {
     ${botoesComparar}
     <div class="area-lado oculto"></div>
   </div>`;
+}
+
+function aliqItem(i, servico) {
+  const nominal = servico ? i.aliquotaIss : i.aliquotaIcms;
+  if (nominal === null || nominal === undefined) return '';
+  const efetiva = i.aliquotaEfetiva ?? nominal;
+  return `<div class="memoria">${pct(efetiva)}${Number(efetiva) !== Number(nominal) ? ` (${pct(nominal)} × transição)` : ''}</div>`;
+}
+
+function textoRegraBase(r) {
+  if (!r) return 'Base do IBS/CBS = valor do item (nota salva antes do cálculo de ICMS/ISS).';
+  const partes = [r.excluirIcms && 'ICMS', r.excluirIss && 'ISS', Number(r.outrasExclusoes) > 0 && `outras exclusões de ${pct(r.outrasExclusoes)}`].filter(Boolean);
+  return partes.length ? `Base do IBS/CBS = valor do item − ${partes.join(' − ')} (salvo base digitada no item).`
+    : 'Base do IBS/CBS = valor do item, sem exclusões (salvo base digitada no item).';
 }
 
 function memoria(g) {
@@ -692,8 +778,11 @@ async function preencherFormulario(n) {
       descricao: it.descricao || '', codigo: it.ncm || it.nbs || '', cClassTrib: it.cClassTrib || '', cst: it.cst || '',
       quantidade: it.quantidade ?? 1, unidade: it.unidade || 'UN', valorUnitario: it.valorUnitario ?? 0,
       desconto: it.desconto || 0, outros: it.outros || 0,
+      aliquota: (n.tipo === 'servico' ? it.aliquotaIss : it.aliquotaIcms) ?? '',
+      baseIbsCbs: it.baseIbsCbs ?? '',
     });
   }
+  if (n.baseIbsCbs) aplicarRegraBase(n.baseIbsCbs, 'da nota importada');
   $$('#linhas [name="cst"]').forEach((i) => { if (i.value) i.dataset.manual = '1'; });
   return avisos;
 }
@@ -908,6 +997,7 @@ function seloEvento(ev) {
   verificarSaude();
   setInterval(verificarSaude, 30000);
   await carregarUfs();
+  await carregarPadroesTributos();
   definirTipo('material');
   definirRegime();
   adicionarItem();

@@ -28,7 +28,7 @@ async function salvar(usuarioId, id, nota, calculo, existente = false) {
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
-    const parametros = { aliquotas: nota.aliquotas, simples: nota.simples, avisos: calculo.avisos };
+    const parametros = { aliquotas: nota.aliquotas, simples: nota.simples, baseIbsCbs: nota.baseIbsCbs, avisos: calculo.avisos };
     const valores = [id, nota.tipo, nota.regime, nota.dataFatoGerador, nota.uf, nota.municipio,
       nota.emitente, nota.destinatario, parametros, calculo.situacao, calculo.totais.baseCalculo || 0,
       calculo.totais.tributos || 0, calculo.totais, calculo.requisicao, calculo.resposta, calculo.versoes,
@@ -51,12 +51,15 @@ async function salvar(usuarioId, id, nota, calculo, existente = false) {
       await cliente.query(
         `INSERT INTO nota_item (nota_id, numero, descricao, ncm, nbs, cst, cclasstrib, quantidade, unidade,
            valor_unitario, desconto, outros, valor_is, base_calculo, estado, v_cbs, v_ibs_uf, v_ibs_mun, v_ibs,
-           v_is, total_tributos, tributos, erros)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+           v_is, total_tributos, tributos, erros, valor_item, aliquota_icms, aliquota_iss, aliquota_efetiva, v_icms, v_iss,
+           base_ibs_cbs_informada)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
         [id, it.numero, it.descricao, it.ncm, it.nbs, it.cst, it.cClassTrib, it.quantidade, it.unidade,
           it.valorUnitario, it.desconto, it.outros, it.valorImpostoSeletivo, it.baseCalculo, it.estado,
           it.v_cbs, it.v_ibs_uf, it.v_ibs_mun, it.v_ibs, it.v_is, it.total_tributos,
-          it.tributos ? JSON.stringify(it.tributos) : null, it.erros ? JSON.stringify(it.erros) : null]);
+          it.tributos ? JSON.stringify(it.tributos) : null, it.erros ? JSON.stringify(it.erros) : null,
+          it.valorItem ?? null, it.aliquotaIcms ?? null, it.aliquotaIss ?? null, it.aliquotaEfetiva ?? null,
+          it.v_icms || 0, it.v_iss || 0, it.baseIbsCbsInformada ?? null]);
     }
     await cliente.query('COMMIT');
   } catch (e) {
@@ -84,6 +87,7 @@ function paraApi(linha, itens) {
     destinatario: linha.destinatario,
     aliquotas: linha.parametros?.aliquotas,
     simples: linha.regime === 'simples' ? linha.parametros?.simples : undefined,
+    baseIbsCbs: linha.parametros?.baseIbsCbs || null, // null = nota de antes do ICMS/ISS (base = valor do item)
     avisos: linha.parametros?.avisos || [],
     observacoes: linha.observacoes,
     totais: linha.totais,
@@ -114,10 +118,17 @@ function paraApi(linha, itens) {
       outros: n(i.outros),
       valorImpostoSeletivo: n(i.valor_is),
       baseCalculo: n(i.base_calculo),
+      // Notas de antes do ICMS/ISS não têm valor_item: lá a base do IBS/CBS era o próprio valor do item.
+      valorItem: n(i.valor_item) ?? n(i.base_calculo),
+      aliquotaIcms: n(i.aliquota_icms),
+      aliquotaIss: n(i.aliquota_iss),
+      aliquotaEfetiva: n(i.aliquota_efetiva),
+      baseIbsCbsInformada: n(i.base_ibs_cbs_informada),
       estado: i.estado,
       tributos: {
         cbs: n(i.v_cbs), ibsUf: n(i.v_ibs_uf), ibsMun: n(i.v_ibs_mun), ibs: n(i.v_ibs), impostoSeletivo: n(i.v_is),
-        total: n(i.total_tributos),
+        total: n(i.total_tributos), icms: n(i.v_icms) ?? 0, iss: n(i.v_iss) ?? 0,
+        totalComIcmsIss: Math.round((Number(i.total_tributos || 0) + Number(i.v_icms || 0) + Number(i.v_iss || 0)) * 100) / 100,
       },
       grupoOficial: i.tributos,
       erros: i.erros,
